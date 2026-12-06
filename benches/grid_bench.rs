@@ -1,7 +1,7 @@
-use criterion::{ criterion_group, criterion_main, Criterion};
-use std::hint::black_box;
 use aoc::utils::grid::Grid;
 use aoc::utils::point::Point;
+use criterion::{Criterion, criterion_group, criterion_main};
+use std::hint::black_box;
 
 fn bench_grid_ops(c: &mut Criterion) {
     // Setup a 100x100 grid for a realistic AoC workload

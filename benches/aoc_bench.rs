@@ -1,4 +1,4 @@
-use aoc::{year2024, year2025};
+use aoc::{year2024, year2025, year2026};
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::fs;
 use std::hint::black_box;
@@ -7,6 +7,7 @@ fn benchmark_solutions(c: &mut Criterion) {
     // Load all registered solutions
     let mut all_solutions = year2024::get_solutions();
     all_solutions.extend(year2025::get_solutions());
+    all_solutions.extend(year2026::get_solutions());
 
     for sol in all_solutions {
         let path = format!("input/year{}/day{:02}.txt", sol.year, sol.day);

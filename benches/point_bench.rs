@@ -1,6 +1,6 @@
-use criterion::{criterion_group, criterion_main, Criterion};
-use std::hint::black_box;
 use aoc::utils::point::Point;
+use criterion::{Criterion, criterion_group, criterion_main};
+use std::hint::black_box;
 
 fn bench_point_arithmetic(c: &mut Criterion) {
     let p1 = Point::new(123, 456);
@@ -8,13 +8,9 @@ fn bench_point_arithmetic(c: &mut Criterion) {
 
     let mut group = c.benchmark_group("Point Arithmetic");
 
-    group.bench_function("add", |b| {
-        b.iter(|| black_box(p1) + black_box(p2))
-    });
+    group.bench_function("add", |b| b.iter(|| black_box(p1) + black_box(p2)));
 
-    group.bench_function("mul_scalar", |b| {
-        b.iter(|| black_box(p1) * black_box(10))
-    });
+    group.bench_function("mul_scalar", |b| b.iter(|| black_box(p1) * black_box(10)));
 
     group.finish();
 }
@@ -33,9 +29,7 @@ fn bench_point_geometry(c: &mut Criterion) {
         b.iter(|| black_box(p1).euclidean_squared(black_box(&p2)))
     });
 
-    group.bench_function("rotate_cw", |b| {
-        b.iter(|| black_box(p1).rotate_right_90())
-    });
+    group.bench_function("rotate_cw", |b| b.iter(|| black_box(p1).rotate_right_90()));
 
     group.finish();
 }
@@ -48,5 +42,10 @@ fn bench_point_utility(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, bench_point_arithmetic, bench_point_geometry, bench_point_utility);
+criterion_group!(
+    benches,
+    bench_point_arithmetic,
+    bench_point_geometry,
+    bench_point_utility
+);
 criterion_main!(benches);

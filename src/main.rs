@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use aoc::{year2024, year2025, year2026, Solution};
+use aoc::{Solution, year2024, year2025, year2026};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "🎄 Advent of Code Dashboard")]
@@ -20,7 +20,10 @@ fn main() {
     let args = Args::parse();
 
     // 1. Pretty Header
-    println!("\n{}", " ❄  ADVENT OF CODE RUNNER  ❄ ".bold().white().on_blue());
+    println!(
+        "\n{}",
+        " ❄  ADVENT OF CODE RUNNER  ❄ ".bold().white().on_blue()
+    );
     println!("{}", "=".repeat(32).blue());
 
     let all_solutions: Vec<Solution> = [
@@ -28,11 +31,11 @@ fn main() {
         year2025::get_solutions(),
         year2026::get_solutions(),
     ]
-        .into_iter()
-        .flatten()
-        .filter(|s| args.year.is_none_or(|y| y == s.year))
-        .filter(|s| args.day.is_none_or(|d| d == s.day))
-        .collect();
+    .into_iter()
+    .flatten()
+    .filter(|s| args.year.is_none_or(|y| y == s.year))
+    .filter(|s| args.day.is_none_or(|d| d == s.day))
+    .collect();
 
     if all_solutions.is_empty() {
         println!("{}", "  No solutions matched your filters.".dimmed());
@@ -46,8 +49,8 @@ fn main() {
         ProgressStyle::with_template(
             "{spinner:.magenta} {elapsed_precise} [{bar:30.white/blue}] {pos}/{len} {msg}",
         )
-            .unwrap()
-            .progress_chars("❄- "), // Using a snowflake as the progress char
+        .unwrap()
+        .progress_chars("❄- "), // Using a snowflake as the progress char
     );
 
     let mut total_stars = 0;
@@ -58,7 +61,10 @@ fn main() {
         // Grouping by Year
         if solution.year != current_year {
             current_year = solution.year;
-            pb.println(format!("\n📅 {}", current_year.to_string().bold().underline().blue()));
+            pb.println(format!(
+                "\n📅 {}",
+                current_year.to_string().bold().underline().blue()
+            ));
         }
 
         pb.set_message(format!("Day {:02}", solution.day));
@@ -83,7 +89,12 @@ fn main() {
 fn run_solution(sol: &Solution, pb: &ProgressBar) -> (u32, Duration) {
     let path_str = format!("input/year{}/day{:02}.txt", sol.year, sol.day);
     let Ok(data) = fs::read_to_string(Path::new(&path_str)) else {
-        pb.println(format!("  {} Day {:02}: {}", "⚠".red(), sol.day, "Input missing".dimmed()));
+        pb.println(format!(
+            "  {} Day {:02}: {}",
+            "⚠".red(),
+            sol.day,
+            "Input missing".dimmed()
+        ));
         return (0, Duration::ZERO);
     };
 
@@ -107,8 +118,10 @@ fn run_solution(sol: &Solution, pb: &ProgressBar) -> (u32, Duration) {
         sol.day,
         "─".dimmed(),
         time_color,
-        "▪ Part 1:".dimmed(), p1.white().bold(),
-        "▪ Part 2:".dimmed(), p2.white().bold(),
+        "▪ Part 1:".dimmed(),
+        p1.white().bold(),
+        "▪ Part 2:".dimmed(),
+        p2.white().bold(),
     ));
 
     (2, elapsed)

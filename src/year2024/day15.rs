@@ -33,7 +33,7 @@ fn part1(input: &Input) -> i32 {
             Element::Box => {
                 let mut scan = next;
                 while grid[scan] == Element::Box {
-                    scan = scan + delta;
+                    scan += delta;
                 }
                 if grid[scan] == Element::Empty {
                     // Standard shift: move the whole line of boxes
@@ -74,7 +74,7 @@ fn part2(input: &Input) -> i32 {
                 grid[target] = grid[pos];
                 grid[pos] = Element::Empty;
             }
-            robot = robot + delta;
+            robot += delta;
         }
     }
     score(&grid, Element::BoxLeft)

@@ -1,6 +1,6 @@
 use clap::Parser;
 use colored::Colorize;
-use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
+use indicatif::{ProgressBar, ProgressStyle};
 use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -39,8 +39,7 @@ fn main() {
         return;
     }
 
-    let multi = MultiProgress::new();
-    let pb = multi.add(ProgressBar::new(all_solutions.len() as u64));
+    let pb = ProgressBar::new(all_solutions.len() as u64);
 
     // 2. Prettier Bar Style
     pb.set_style(
@@ -93,12 +92,13 @@ fn run_solution(sol: &Solution, pb: &ProgressBar) -> (u32, Duration) {
     let elapsed = start.elapsed();
 
     // 4. Color-coded timing (Heatmap style)
-    let time_color = if elapsed.as_millis() < 100 {
-        elapsed.as_millis().to_string().green()
-    } else if elapsed.as_millis() < 1000 {
-        elapsed.as_millis().to_string().yellow()
+    let millis = elapsed.as_millis();
+    let time_color = if millis < 100 {
+        millis.to_string().green()
+    } else if millis < 1000 {
+        millis.to_string().yellow()
     } else {
-        elapsed.as_millis().to_string().red()
+        millis.to_string().red()
     };
 
     pb.println(format!(

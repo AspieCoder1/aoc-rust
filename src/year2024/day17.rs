@@ -21,7 +21,7 @@ impl FromStr for Computer {
         let mut lines = s.lines();
 
         // Helper to extract values after the colon ':'
-        let mut parse_register = |line: Option<&str>, reg_name: &str| -> Result<u64> {
+        let parse_register = |line: Option<&str>, reg_name: &str| -> Result<u64> {
             let line = line.ok_or_else(|| anyhow!("Missing line for Register {}", reg_name))?;
             let (_, val_str) = line
                 .split_once(':')
@@ -38,10 +38,10 @@ impl FromStr for Computer {
 
         // Skip potential blank separation line
         let mut next_line = lines.next();
-        if let Some(line) = next_line {
-            if line.trim().is_empty() {
-                next_line = lines.next();
-            }
+        if let Some(line) = next_line
+            && line.trim().is_empty()
+        {
+            next_line = lines.next();
         }
 
         // Get the program string block
@@ -125,10 +125,11 @@ fn solve_part2(computer: &Computer, current_a: u64, target_idx: usize) -> Option
         let out = computer.run_sim(test_a, 0, 0);
 
         // If the first digit of output matches our expected sequence position, dive deeper
-        if !out.is_empty() && out[0] == expected_byte {
-            if let Some(final_a) = solve_part2(computer, test_a, target_idx + 1) {
-                return Some(final_a); // Bubble up the correct initialization key
-            }
+        if !out.is_empty()
+            && out[0] == expected_byte
+            && let Some(final_a) = solve_part2(computer, test_a, target_idx + 1)
+        {
+            return Some(final_a); // Bubble up the correct initialization key
         }
     }
     None

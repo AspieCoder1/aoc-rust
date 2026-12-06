@@ -15,6 +15,7 @@ pub use crate::SolutionStruct as Solution;
 // These tell Rust to look for src/year2024/mod.rs and src/year2025/mod.rs
 pub mod year2024;
 pub mod year2025;
+pub mod year2026;
 
 // --- 3. Utility Module Declarations ---
 // If you want to keep the library! macro for utils (which usually don't have mod.rs files),

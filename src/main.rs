@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use aoc::{year2024, year2025, Solution};
+use aoc::{year2024, year2025, year2026, Solution};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "🎄 Advent of Code Dashboard")]
@@ -26,6 +26,7 @@ fn main() {
     let all_solutions: Vec<Solution> = [
         year2024::get_solutions(),
         year2025::get_solutions(),
+        year2026::get_solutions(),
     ]
         .into_iter()
         .flatten()

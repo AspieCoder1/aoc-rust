@@ -1,0 +1,3 @@
+use crate::register_year;
+
+register_year!(2026, day01);

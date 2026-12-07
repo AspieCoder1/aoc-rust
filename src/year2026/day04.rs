@@ -35,6 +35,7 @@ fn part1(input: &str) -> usize {
 }
 
 fn part2(input: &str) -> usize {
+    // Part 2 treats every line as one continuous barcode rather than separate ones.
     let barcode = input.replace('\n', "");
     find_min_instructions(&barcode)
 }

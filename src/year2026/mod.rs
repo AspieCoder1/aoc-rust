@@ -1,3 +1,3 @@
 use crate::register_year;
 
-register_year!(2026, day01, day02, day03);
+register_year!(2026, day01, day02, day03, day04);

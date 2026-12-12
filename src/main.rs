@@ -49,21 +49,21 @@ fn main() {
         ProgressStyle::with_template(
             "{spinner:.magenta} {elapsed_precise} [{bar:30.white/blue}] {pos}/{len} {msg}",
         )
-        .unwrap()
+        .expect("hardcoded progress bar template is valid")
         .progress_chars("❄- "), // Using a snowflake as the progress char
     );
 
     let mut total_stars = 0;
     let mut total_duration = Duration::ZERO;
-    let mut current_year = 0;
+    let mut current_year = None;
 
     for solution in all_solutions {
         // Grouping by Year
-        if solution.year != current_year {
-            current_year = solution.year;
+        if current_year != Some(solution.year) {
+            current_year = Some(solution.year);
             pb.println(format!(
                 "\n📅 {}",
-                current_year.to_string().bold().underline().blue()
+                solution.year.to_string().bold().underline().blue()
             ));
         }
 
@@ -99,8 +99,21 @@ fn run_solution(sol: &Solution, pb: &ProgressBar) -> (u32, Duration) {
     };
 
     let start = Instant::now();
-    let (p1, p2) = (sol.wrapper)(&data);
+    let result = (sol.wrapper)(&data);
     let elapsed = start.elapsed();
+
+    let (p1, p2) = match result {
+        Ok(parts) => parts,
+        Err(e) => {
+            pb.println(format!(
+                "  {} Day {:02}: {}",
+                "⚠".red(),
+                sol.day,
+                format!("Error: {e}").red()
+            ));
+            return (0, elapsed);
+        }
+    };
 
     // 4. Color-coded timing (Heatmap style)
     let millis = elapsed.as_millis();

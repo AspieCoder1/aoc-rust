@@ -6,7 +6,7 @@ extern crate core;
 pub struct SolutionStruct {
     pub year: u32,
     pub day: u32,
-    pub wrapper: fn(&str) -> (String, String),
+    pub wrapper: fn(&str) -> anyhow::Result<(String, String)>,
 }
 
 pub use crate::SolutionStruct as Solution;
@@ -51,10 +51,7 @@ macro_rules! register_year {
                             .unwrap(),
                         wrapper: |data| {
                             // 'self' refers to the module where the macro is called (e.g., year2025)
-                            match self::$day_mod::main(data) {
-                                Ok((p1, p2)) => (p1.to_string(), p2.to_string()),
-                                Err(e) => (format!("Error: {}", e), String::from("???")),
-                            }
+                            self::$day_mod::main(data).map(|(p1, p2)| (p1.to_string(), p2.to_string()))
                         }
                     }
                 ),*

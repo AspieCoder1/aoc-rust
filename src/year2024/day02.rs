@@ -23,7 +23,7 @@ fn parse_input(input_data: &str) -> Vec<Vec<i32>> {
 
 fn part1(input: &[Vec<i32>]) -> usize {
     let mut safe_reports = 0;
-    for report in input.iter() {
+    for report in input {
         safe_reports += check_report_is_safe(report) as usize;
     }
     safe_reports
@@ -31,7 +31,7 @@ fn part1(input: &[Vec<i32>]) -> usize {
 
 fn part2(input: &[Vec<i32>]) -> usize {
     let mut safe_reports = 0;
-    for report in input.iter() {
+    for report in input {
         if check_report_is_safe(report) {
             safe_reports += 1;
             continue;

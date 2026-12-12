@@ -13,7 +13,7 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
 fn parse_input(input_data: &str) -> Vec<usize> {
     input_data
         .split_whitespace()
-        .map(|s| s.parse::<usize>())
+        .map(str::parse::<usize>)
         .filter_map(Result::ok)
         .collect()
 }

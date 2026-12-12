@@ -10,7 +10,7 @@ pub fn main(data: &str) -> Result<(u64, u64)> {
 }
 
 pub fn parse_input(input: &str) -> Result<Vec<Calculation>> {
-    let max_length = input.lines().map(|line| line.len()).max().unwrap();
+    let max_length = input.lines().map(str::len).max().unwrap();
     let mut data = input
         .lines()
         .map(|line| line.chars().collect::<Vec<_>>())

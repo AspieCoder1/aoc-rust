@@ -63,7 +63,7 @@ impl FromStr for Input {
             .by_ref()
             .take(6)
             .map(|s| {
-                let (_, grid) = s.split_once("\n").unwrap();
+                let (_, grid) = s.split_once('\n').unwrap();
                 Grid::<char>::from_str(grid).expect("Unable to parse grid")
             })
             .collect::<Vec<_>>();
@@ -80,7 +80,7 @@ impl FromStr for Input {
                 let (region, required_presents) = s
                     .split_once(": ")
                     .expect("Unable to split region and required presents");
-                let (width, height) = region.split_once("x").unwrap();
+                let (width, height) = region.split_once('x').unwrap();
                 let width = width.parse::<usize>().unwrap();
                 let height = height.parse::<usize>().unwrap();
                 let required_presents = required_presents

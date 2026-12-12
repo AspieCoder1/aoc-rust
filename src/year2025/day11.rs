@@ -2,7 +2,6 @@
 //! Link: <https://adventofcode.com/2025/day/11>
 //!
 use anyhow::Result;
-use itertools::Itertools;
 use std::collections::{HashMap, HashSet};
 
 type Graph<'a> = HashMap<&'a str, Vec<&'a str>>;
@@ -23,32 +22,42 @@ fn parse_input(data: &'_ str) -> Graph<'_> {
 }
 
 fn part1(input: &Graph) -> usize {
-    count_num_paths(input, "you", "out", HashSet::new())
+    let topo_order = topological_sort(input);
+    count_num_paths(input, &topo_order, "you", "out", HashSet::new())
 }
 
 fn part2(input: &Graph) -> usize {
-    let svr_to_fft = count_num_paths(input, "svr", "fft", HashSet::from(["dac"]));
-    let fft_to_dac = count_num_paths(input, "fft", "dac", HashSet::new());
-    let dac_to_out = count_num_paths(input, "dac", "out", HashSet::from(["fft"]));
+    // The graph itself doesn't change between these 6 queries, so the
+    // topological order is computed once here and shared, rather than
+    // recomputed from scratch inside every count_num_paths call.
+    let topo_order = topological_sort(input);
 
-    let svr_to_dac = count_num_paths(input, "svr", "dac", HashSet::from(["fft"]));
-    let dac_to_fft = count_num_paths(input, "dac", "fft", HashSet::new());
-    let fft_to_out = count_num_paths(input, "fft", "out", HashSet::from(["dac"]));
+    let svr_to_fft = count_num_paths(input, &topo_order, "svr", "fft", HashSet::from(["dac"]));
+    let fft_to_dac = count_num_paths(input, &topo_order, "fft", "dac", HashSet::new());
+    let dac_to_out = count_num_paths(input, &topo_order, "dac", "out", HashSet::from(["fft"]));
+
+    let svr_to_dac = count_num_paths(input, &topo_order, "svr", "dac", HashSet::from(["fft"]));
+    let dac_to_fft = count_num_paths(input, &topo_order, "dac", "fft", HashSet::new());
+    let fft_to_out = count_num_paths(input, &topo_order, "fft", "out", HashSet::from(["dac"]));
 
     svr_to_fft * fft_to_dac * dac_to_out + svr_to_dac * dac_to_fft * fft_to_out
 }
 
 // Count the number of paths from a start node to an end node using a DP + topological sort approach.
-fn count_num_paths(input: &Graph, start: &str, end: &str, avoid: HashSet<&str>) -> usize {
-    let topological_sort = topological_sort(input);
-    let mut paths = topological_sort
+fn count_num_paths(
+    input: &Graph,
+    topo_order: &[&str],
+    start: &str,
+    end: &str,
+    avoid: HashSet<&str>,
+) -> usize {
+    let mut paths = topo_order
         .iter()
-        .clone()
         .map(|&node| (node, 0_usize))
         .collect::<HashMap<_, _>>();
     paths.insert(start, 1_usize);
 
-    for u in topological_sort {
+    for &u in topo_order {
         if avoid.contains(&u) {
             continue;
         }
@@ -63,30 +72,40 @@ fn count_num_paths(input: &Graph, start: &str, end: &str, avoid: HashSet<&str>) 
 }
 
 /// Perform topological sort on the graph using Kahn's algorithm.
+///
+/// In-degrees are tracked incrementally in a map rather than by rescanning
+/// every remaining edge after each node is removed, which is what made the
+/// original O(V*E) version expensive to call repeatedly.
 fn topological_sort<'a>(graph: &HashMap<&'a str, Vec<&'a str>>) -> Vec<&'a str> {
-    let mut graph = graph.clone();
+    let mut in_degree: HashMap<&'a str, usize> = HashMap::new();
+    for (&node, targets) in graph {
+        in_degree.entry(node).or_insert(0);
+        for &target in targets {
+            *in_degree.entry(target).or_insert(0) += 1;
+        }
+    }
+
+    let mut zero_indegree_nodes: Vec<&str> = in_degree
+        .iter()
+        .filter(|&(_, &degree)| degree == 0)
+        .map(|(&node, _)| node)
+        .collect();
+
     let mut topological_order = Vec::new();
-
-    let mut nodes = graph.keys().cloned().collect::<HashSet<_>>();
-    nodes.extend(graph.values().flatten());
-
-    let mut zero_indegree_nodes = nodes
-        .difference(&graph.values().flatten().cloned().collect::<HashSet<_>>())
-        .cloned()
-        .collect::<Vec<_>>();
 
     while let Some(node) = zero_indegree_nodes.pop() {
         topological_order.push(node);
 
-        let edges = graph.remove(&node).unwrap_or_default();
-        for edge in edges {
-            if !graph.values().flatten().contains(&edge) {
-                zero_indegree_nodes.push(edge);
+        for &target in graph.get(&node).map(Vec::as_slice).unwrap_or(&[]) {
+            let degree = in_degree.get_mut(&target).unwrap();
+            *degree -= 1;
+            if *degree == 0 {
+                zero_indegree_nodes.push(target);
             }
         }
     }
 
-    if !graph.is_empty() {
+    if topological_order.len() != in_degree.len() {
         panic!("Graph is not acyclic!");
     }
     topological_order

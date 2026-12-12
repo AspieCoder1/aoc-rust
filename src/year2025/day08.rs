@@ -121,7 +121,7 @@ impl FromStr for Input {
             .next_back()
             .context("Invalid header")?
             .parse()?;
-        let points = lines.map(|line| line.parse()).collect::<Result<Vec<_>>>()?;
+        let points = lines.map(str::parse).collect::<Result<Vec<_>>>()?;
         Ok(Self { num_pairs, points })
     }
 }

@@ -5,7 +5,6 @@
 use crate::utils::point::Point;
 use anyhow::{Context, Result};
 use regex::Regex;
-use std::collections::HashSet;
 use std::str::FromStr;
 use std::sync::OnceLock;
 
@@ -53,15 +52,22 @@ fn part2(robots: &[Robot], grid_size: (i32, i32)) -> usize {
     }
 
     let mut current_robots = robots.to_vec();
+    // Reused across ticks instead of allocating a fresh HashSet each time -
+    // the grid is a small fixed domain, so a flat bool array is both cheaper
+    // to allocate once and cheaper to clear than hashing (x, y) pairs.
+    let mut seen = vec![false; (w * h) as usize];
     for t in 1..10_000 {
-        let mut seen = HashSet::with_capacity(robots.len());
+        seen.fill(false);
         let mut overlap = false;
 
         for r in current_robots.iter_mut() {
             r.step(w, h);
             // If two robots occupy the same space, the "tree" isn't formed yet
-            if !seen.insert((r.pos.x, r.pos.y)) {
+            let idx = (r.pos.y * w + r.pos.x) as usize;
+            if seen[idx] {
                 overlap = true;
+            } else {
+                seen[idx] = true;
             }
         }
 

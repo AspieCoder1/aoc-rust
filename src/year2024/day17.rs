@@ -140,7 +140,7 @@ pub fn main(input_data: &str) -> Result<(String, u64)> {
 
     // Part 1: Execute simulation directly from parsed parameters
     let part1_res = computer.run_sim(computer.a, computer.b, computer.c);
-    let part1 = part1_res.iter().map(|num| num.to_string()).join(",");
+    let part1 = part1_res.iter().map(ToString::to_string).join(",");
 
     // Part 2: Solve via optimized backtracking depth-first search
     let part2 = solve_part2(&computer, 0, 0)

@@ -120,23 +120,23 @@ impl<T: Ord + Copy> IntervalTree<T> {
 
     pub fn insert(&mut self, low: T, high: T) {
         let interval = Interval::new(low, high);
-        self.root = Self::insert_rec(self.root.take(), interval);
+        self.root = Some(Self::insert_rec(self.root.take(), interval));
     }
 
-    fn insert_rec(node: Option<Box<Node<T>>>, interval: Interval<T>) -> Option<Box<Node<T>>> {
+    fn insert_rec(node: Option<Box<Node<T>>>, interval: Interval<T>) -> Box<Node<T>> {
         let mut n = match node {
             Some(n) => n,
-            None => return Some(Box::new(Node::new(interval))),
+            None => return Box::new(Node::new(interval)),
         };
 
         if interval.low < n.interval.low {
-            n.left = Self::insert_rec(n.left.take(), interval);
+            n.left = Some(Self::insert_rec(n.left.take(), interval));
         } else {
-            n.right = Self::insert_rec(n.right.take(), interval);
+            n.right = Some(Self::insert_rec(n.right.take(), interval));
         }
 
         n.update_max_high();
-        Some(n)
+        n
     }
 
     /// Removes a specific interval from the tree.

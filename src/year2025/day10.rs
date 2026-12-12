@@ -44,17 +44,11 @@ fn part1(input: &[Input]) -> usize {
 }
 
 // We can recast each problem as ILP and then use the revised simplex algorithm to solve it.
-fn part2(_input: &[Input]) -> usize {
-    let mut acc = 0;
-
-    for input in _input {
-        match branch_and_bound(input.lpbuilder.clone(), input.wiring.len()) {
-            Some(solution) => {
-                acc += solution;
-            }
-            None => continue,
-        }
-    }
+fn part2(input: &[Input]) -> usize {
+    let acc: i64 = input
+        .iter()
+        .filter_map(|input| branch_and_bound(input.lpbuilder.clone(), input.wiring.len()))
+        .sum();
     acc as usize
 }
 

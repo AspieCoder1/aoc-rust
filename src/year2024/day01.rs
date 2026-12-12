@@ -3,8 +3,7 @@
 //! Link: <https://adventofcode.com/2024/day/1>
 
 use anyhow::{Error, Result};
-use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::HashMap;
 use std::str::FromStr;
 
 pub fn main(input: &str) -> Result<(usize, usize)> {
@@ -17,20 +16,18 @@ fn parse_input(input: &str) -> Result<Input> {
 }
 
 fn part1(input: &Input) -> usize {
-    let mut acc = 0;
-    let mut left_heap = BinaryHeap::from_iter(input.left_list.iter().copied().map(Reverse));
-    let mut right_heap = BinaryHeap::from_iter(input.right_list.iter().copied().map(Reverse));
+    let mut left = input.left_list.clone();
+    let mut right = input.right_list.clone();
+    left.sort_unstable();
+    right.sort_unstable();
 
-    while let (Some(Reverse(l)), Some(Reverse(r))) = (left_heap.pop(), right_heap.pop()) {
-        acc += l.abs_diff(r);
-    }
-    acc
+    left.iter().zip(&right).map(|(&l, &r)| l.abs_diff(r)).sum()
 }
 
 fn part2(input: &Input) -> usize {
     let mut counts = HashMap::new();
 
-    for right_id in input.right_list.iter() {
+    for right_id in &input.right_list {
         *counts.entry(right_id).or_default() += 1;
     }
 

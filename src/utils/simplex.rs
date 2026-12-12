@@ -13,6 +13,7 @@ use num::{Signed, Zero};
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::fmt::Formatter;
+use std::ops::{Index, IndexMut};
 use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,7 +108,7 @@ impl LPBuilder {
         let p2_row = m;
         let p1_row = m + 1;
 
-        let mut t = vec![vec![Rational64::zero(); total_cols]; total_rows];
+        let mut t = Tableau::new(total_rows, total_cols);
         let mut active = vec![usize::MAX; total_rows];
 
         let mut slack_j = slack_start;
@@ -115,48 +116,48 @@ impl LPBuilder {
 
         // Constraints
         for i in 0..m {
-            for (j, tableau_cell) in t[i].iter_mut().enumerate().take(n_x) {
+            for (j, tableau_cell) in t.row_mut(i).iter_mut().enumerate().take(n_x) {
                 *tableau_cell = Rational64::from_integer(self.constraints[i][j]);
             }
 
             match self.ops[i] {
                 LPOps::Lte => {
-                    t[i][slack_j] = Rational64::ONE;
+                    t[(i, slack_j)] = Rational64::ONE;
                     active[i] = slack_j;
                     slack_j += 1;
                 }
                 LPOps::Gte => {
                     // surplus -1 and artificial +1, basic is artificial
-                    t[i][slack_j] = -Rational64::ONE;
+                    t[(i, slack_j)] = -Rational64::ONE;
                     slack_j += 1;
 
-                    t[i][art_j] = Rational64::ONE;
+                    t[(i, art_j)] = Rational64::ONE;
                     active[i] = art_j;
                     art_j += 1;
                 }
                 LPOps::Eq => {
-                    t[i][art_j] = Rational64::ONE;
+                    t[(i, art_j)] = Rational64::ONE;
                     active[i] = art_j;
                     art_j += 1;
                 }
             }
 
-            t[i][rhs_col] = Rational64::from_integer(self.ans[i])
+            t[(i, rhs_col)] = Rational64::from_integer(self.ans[i])
         }
 
         // Phase 2 objective: -c^T x + z = 0
-        for (j, tableau_cell) in t[p2_row].iter_mut().enumerate().take(n_x) {
+        for (j, tableau_cell) in t.row_mut(p2_row).iter_mut().enumerate().take(n_x) {
             *tableau_cell = Rational64::from_integer(-self.objective[j]);
         }
-        t[p2_row][z_col] = Rational64::ONE;
+        t[(p2_row, z_col)] = Rational64::ONE;
         active[p2_row] = z_col;
 
         // Phase 1 objective: (sum artificials) + w = 0  => w = -sum a
         // Initialise the coefficients on artificials to +1, and w to +1.
-        for tableau_cell in t[p1_row].iter_mut().take(z_col).skip(art_start) {
+        for tableau_cell in t.row_mut(p1_row).iter_mut().take(z_col).skip(art_start) {
             *tableau_cell = Rational64::ONE;
         }
-        t[p1_row][w_col] = Rational64::ONE;
+        t[(p1_row, w_col)] = Rational64::ONE;
         active[p1_row] = w_col;
 
         let mut lp = LinearProgrammingProblem {
@@ -175,7 +176,7 @@ impl LPBuilder {
             let bc = lp.active[i];
             if bc >= lp.artificial_var_start && bc < lp.z_col {
                 // Phase1 has +1 at this artificial; subtract the row to make it 0.
-                lp.row_add_scaled(p1_row, i, -lp.tableau[p1_row][bc]);
+                lp.row_add_scaled(p1_row, i, -lp.tableau[(p1_row, bc)]);
             }
         }
 
@@ -208,7 +209,7 @@ fn _pretty_print_variable(variable: char, ind: usize, term: f64) -> String {
     let variable = _subscript_variable(variable, ind);
 
     if term == 1_f64 {
-        variable.to_string()
+        variable
     } else if term == -1_f64 {
         format!("-{}", variable)
     } else {
@@ -216,11 +217,80 @@ fn _pretty_print_variable(variable: char, ind: usize, term: f64) -> String {
     }
 }
 
+/// A dense simplex tableau backed by one contiguous buffer rather than a
+/// `Vec` of row `Vec`s, so building and cloning (once per branch-and-bound
+/// node) touch a single allocation instead of one per row, and pivoting -
+/// the hottest loop in the solver - touches none at all.
+#[derive(Debug, Clone)]
+struct Tableau {
+    data: Vec<Rational64>,
+    n_cols: usize,
+}
+
+impl Tableau {
+    fn new(n_rows: usize, n_cols: usize) -> Self {
+        Self {
+            data: vec![Rational64::zero(); n_rows * n_cols],
+            n_cols,
+        }
+    }
+
+    fn n_rows(&self) -> usize {
+        self.data.len() / self.n_cols
+    }
+
+    fn row(&self, r: usize) -> &[Rational64] {
+        &self.data[r * self.n_cols..(r + 1) * self.n_cols]
+    }
+
+    fn row_mut(&mut self, r: usize) -> &mut [Rational64] {
+        &mut self.data[r * self.n_cols..(r + 1) * self.n_cols]
+    }
+
+    /// Inserts a new row of `n_cols` values at row index `r`, shifting every
+    /// row at/after `r` down by one.
+    fn insert_row(&mut self, r: usize, row: Vec<Rational64>) {
+        debug_assert_eq!(row.len(), self.n_cols);
+        let pos = r * self.n_cols;
+        self.data.splice(pos..pos, row);
+    }
+
+    /// Inserts a new all-zero column at `pos` into every row, shifting
+    /// everything at/after `pos` right by one.
+    fn insert_col(&mut self, pos: usize) {
+        let n_rows = self.n_rows();
+        let old_cols = self.n_cols;
+        let mut data = Vec::with_capacity(n_rows * (old_cols + 1));
+        for r in 0..n_rows {
+            let start = r * old_cols;
+            data.extend_from_slice(&self.data[start..start + pos]);
+            data.push(Rational64::zero());
+            data.extend_from_slice(&self.data[start + pos..start + old_cols]);
+        }
+        self.data = data;
+        self.n_cols = old_cols + 1;
+    }
+}
+
+impl Index<(usize, usize)> for Tableau {
+    type Output = Rational64;
+
+    fn index(&self, (r, c): (usize, usize)) -> &Rational64 {
+        &self.data[r * self.n_cols + c]
+    }
+}
+
+impl IndexMut<(usize, usize)> for Tableau {
+    fn index_mut(&mut self, (r, c): (usize, usize)) -> &mut Rational64 {
+        &mut self.data[r * self.n_cols + c]
+    }
+}
+
 /// Solve LP problem using normal simplex method.
 #[derive(Clone)]
 pub struct LinearProgrammingProblem {
     /// The simplex tableau.
-    tableau: Vec<Vec<Rational64>>,
+    tableau: Tableau,
     /// Number of constraints
     n_constraints: usize,
     /// Index where slack variables start.
@@ -246,23 +316,23 @@ impl LinearProgrammingProblem {
     }
 
     fn rhs(&self, row: usize) -> Rational64 {
-        self.tableau[row][self.rhs_col]
+        self.tableau[(row, self.rhs_col)]
     }
 
     fn row_add_scaled(&mut self, dst: usize, src: usize, scale: Rational64) {
         if scale.is_zero() {
             return;
         }
-        for j in 0..self.tableau[dst].len() {
-            let v = scale * self.tableau[src][j];
-            self.tableau[dst][j] += v;
+        for j in 0..self.tableau.n_cols {
+            let v = scale * self.tableau[(src, j)];
+            self.tableau[(dst, j)] += v;
         }
     }
 
     /// Choose entering variable as the most negative coefficient in the objective row
     /// among allowed columns, excluding `z`, `w`, `rhs`, and columns currently basic.
     fn pivot_col(&self, obj_row: usize) -> Option<usize> {
-        self.tableau[obj_row][0..self.artificial_var_start]
+        self.tableau.row(obj_row)[0..self.artificial_var_start]
             .iter()
             .enumerate()
             .filter(|&(col, coeff)| !self.is_basic_in_constraints(col) && coeff.is_negative())
@@ -273,7 +343,7 @@ impl LinearProgrammingProblem {
     /// Choose leaving row by minimum ratio test among constraint rows with positive pivot column coefficient.
     fn pivot_row(&self, enter_col: usize) -> Option<usize> {
         (0..self.n_constraints)
-            .map(|i| (i, self.tableau[i][enter_col]))
+            .map(|i| (i, self.tableau[(i, enter_col)]))
             .filter(|(_, a)| a.is_positive())
             .min_by_key(|&(i, a)| self.rhs(i) / a)
             .map(|(i, _)| i)
@@ -283,27 +353,30 @@ impl LinearProgrammingProblem {
     /// - Normalise the pivot row so the pivot element becomes 1.
     /// - Eliminate the entering column from all other rows.
     fn pivot(&mut self, pr: usize, pc: usize) {
-        let pivot = self.tableau[pr][pc];
+        let pivot = self.tableau[(pr, pc)];
         assert!(!pivot.is_zero(), "pivot element must be non-zero");
 
-        // Normalize pivot row
-        let n_cols = self.tableau[pr].len();
-        for j in 0..n_cols {
-            self.tableau[pr][j] /= pivot;
+        // Normalize pivot row so the pivot element becomes 1.
+        for cell in self.tableau.row_mut(pr) {
+            *cell /= pivot;
         }
 
-        // Eliminate pivot column in all other rows
-        let pivot_row = self.tableau[pr].clone();
-        for i in 0..self.tableau.len() {
-            if i == pr {
-                continue;
-            }
-            let factor = self.tableau[i][pc];
+        // Eliminate the entering column from every other row. Splitting the
+        // flat buffer around the pivot row lets it stay borrowed read-only
+        // while every other row is borrowed mutably at the same time,
+        // avoiding a per-pivot row clone in what's the hottest loop in the
+        // solver.
+        let n_cols = self.tableau.n_cols;
+        let (before, rest) = self.tableau.data.split_at_mut(pr * n_cols);
+        let (pivot_row, after) = rest.split_at_mut(n_cols);
+
+        for row in before.chunks_mut(n_cols).chain(after.chunks_mut(n_cols)) {
+            let factor = row[pc];
             if factor.is_zero() {
                 continue;
             }
-            for (j, pivot) in pivot_row.iter().enumerate().take(n_cols) {
-                self.tableau[i][j] -= factor * pivot;
+            for (cell, &p) in row.iter_mut().zip(pivot_row.iter()) {
+                *cell -= factor * p;
             }
         }
 
@@ -326,8 +399,9 @@ impl LinearProgrammingProblem {
             }
 
             // Find a non-artificial, nonbasic column with a nonzero coefficient in this row.
-            let entering = (0..self.artificial_var_start)
-                .find(|&col| !self.tableau[i][col].is_zero() && !self.is_basic_in_constraints(col));
+            let entering = (0..self.artificial_var_start).find(|&col| {
+                !self.tableau[(i, col)].is_zero() && !self.is_basic_in_constraints(col)
+            });
 
             if let Some(col) = entering {
                 self.pivot(i, col);
@@ -339,9 +413,7 @@ impl LinearProgrammingProblem {
     /// everything at/after `pos` right by one), and keeps `active` consistent
     /// by bumping any basic-column index that was `>= pos`.
     fn insert_zero_column(&mut self, pos: usize) {
-        for row in self.tableau.iter_mut() {
-            row.insert(pos, Rational64::zero());
-        }
+        self.tableau.insert_col(pos);
         for a in self.active.iter_mut() {
             if *a >= pos {
                 *a += 1;
@@ -370,7 +442,7 @@ impl LinearProgrammingProblem {
     /// a handful of pivots rather than a full re-solve.
     fn add_bound(&mut self, k: usize, op: LPOps, rhs: i64) {
         let new_row_idx = self.n_constraints;
-        let mut row = vec![Rational64::zero(); self.tableau[0].len()];
+        let mut row = vec![Rational64::zero(); self.tableau.n_cols];
         row[k] = Rational64::ONE;
         let mut rhs = to_rational(rhs);
         let mut op = op;
@@ -379,7 +451,7 @@ impl LinearProgrammingProblem {
             .iter()
             .position(|&c| c == k)
         {
-            for (cell, &basic) in row.iter_mut().zip(&self.tableau[basic_row]) {
+            for (cell, &basic) in row.iter_mut().zip(self.tableau.row(basic_row)) {
                 *cell -= basic;
             }
             rhs -= self.rhs(basic_row);
@@ -431,12 +503,12 @@ impl LinearProgrammingProblem {
             // Price this new artificial into the Phase 1 objective row, the
             // same way LPBuilder::build() prices out the initial artificials.
             let p1_row = self.n_constraints + 1;
-            for (cell, &r) in self.tableau[p1_row].iter_mut().zip(&row) {
+            for (cell, &r) in self.tableau.row_mut(p1_row).iter_mut().zip(&row) {
                 *cell -= r;
             }
         }
 
-        self.tableau.insert(new_row_idx, row);
+        self.tableau.insert_row(new_row_idx, row);
         self.active.insert(new_row_idx, basic_col);
         self.n_constraints += 1;
     }
@@ -455,7 +527,8 @@ impl LinearProgrammingProblem {
 
     pub fn minimize(&mut self) -> Option<Rational64> {
         let p2 = self.n_constraints;
-        for v in self.tableau[p2][0..self.slack_var_start].iter_mut() {
+        let slack_var_start = self.slack_var_start;
+        for v in self.tableau.row_mut(p2)[0..slack_var_start].iter_mut() {
             *v = -*v;
         }
         self.maximize().map(|n| -n)
@@ -488,7 +561,7 @@ impl LinearProgrammingProblem {
         for row in 0..self.n_constraints {
             let col = self.active[row];
             if col < self.slack_var_start {
-                x[col] = self.tableau[row][self.rhs_col];
+                x[col] = self.tableau[(row, self.rhs_col)];
             }
         }
 
@@ -496,7 +569,7 @@ impl LinearProgrammingProblem {
     }
 }
 
-pub fn branch_and_bound(root: LPBuilder) -> Option<i64> {
+pub fn branch_and_bound(root: &LPBuilder) -> Option<i64> {
     let mut best: Option<i64> = None;
     let mut stack = vec![root.build()];
     // Only the root needs the one-time Phase 2 sign flip `minimize()` does;
@@ -656,7 +729,7 @@ mod tests {
         builder.add_objective(vec![1, 1]);
         builder.add_constraint(vec![2, 2], LPOps::Gte, 7);
 
-        assert_eq!(branch_and_bound(builder), Some(4));
+        assert_eq!(branch_and_bound(&builder), Some(4));
     }
 
     #[test]
@@ -666,7 +739,7 @@ mod tests {
         builder.add_constraint(vec![1], LPOps::Eq, 5);
         builder.add_constraint(vec![1], LPOps::Eq, 6);
 
-        assert_eq!(branch_and_bound(builder), None);
+        assert_eq!(branch_and_bound(&builder), None);
     }
 
     #[test]

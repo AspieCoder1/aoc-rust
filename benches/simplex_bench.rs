@@ -30,11 +30,11 @@ fn bench_branch_and_bound(c: &mut Criterion) {
     let mut group = c.benchmark_group("Simplex BranchAndBound");
 
     group.bench_function("claw_machine", |b| {
-        b.iter(|| black_box(branch_and_bound(black_box(claw_machine()))))
+        b.iter(|| black_box(branch_and_bound(black_box(&claw_machine()))))
     });
 
     group.bench_function("larger_system", |b| {
-        b.iter(|| black_box(branch_and_bound(black_box(larger_system()))))
+        b.iter(|| black_box(branch_and_bound(black_box(&larger_system()))))
     });
 
     group.finish();

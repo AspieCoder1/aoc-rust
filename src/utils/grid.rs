@@ -208,7 +208,7 @@ impl<T: Clone> Grid<T> {
             g.extend(row.iter().cloned());
             g.push(fill.clone());
         }
-        g.extend(std::iter::repeat_n(fill.clone(), new_w));
+        g.extend(std::iter::repeat_n(fill, new_w));
         Self::from_vals(g, new_w, self.height + 2)
     }
 }

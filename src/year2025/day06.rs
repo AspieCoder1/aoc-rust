@@ -44,9 +44,10 @@ pub fn parse_input(input: &str) -> Result<Vec<Calculation>> {
             '*' => Operation::Multiply,
             _ => unreachable!("Invalid operation"),
         };
+        numbers.pop();
 
         calculations.push(Calculation {
-            numbers: numbers[..numbers.len() - 1].to_vec(),
+            numbers,
             operation: op,
         });
     }

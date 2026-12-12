@@ -37,12 +37,10 @@ fn part2(input: &[Vec<i32>]) -> usize {
             continue;
         }
 
-        // Otherwise try removing each level to see if that is valid
+        // Otherwise try removing each level to see if that is valid, without
+        // allocating a new report per attempt.
         for i in 0..report.len() {
-            let mut new_report = report.clone();
-            new_report.remove(i);
-
-            if check_report_is_safe(&new_report) {
+            if check_report_is_safe_without_index(report, i) {
                 safe_reports += 1;
                 break;
             }
@@ -63,6 +61,37 @@ fn check_report_is_safe(report: &[i32]) -> bool {
     !invalid_changes && (all_pos_changes || all_neg_changes)
 }
 
+/// Same safety check as [`check_report_is_safe`], but over `report` with the
+/// level at `skip` removed - skipping it via an iterator instead of cloning
+/// the report into a new, shorter `Vec` for every index tried.
+fn check_report_is_safe_without_index(report: &[i32], skip: usize) -> bool {
+    let mut levels = report
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| i != skip)
+        .map(|(_, &level)| level);
+
+    let Some(mut prev) = levels.next() else {
+        return true;
+    };
+    let mut increasing = None;
+    for level in levels {
+        let diff = prev - level;
+        if diff == 0 || diff.abs() > 3 {
+            return false;
+        }
+
+        let is_increasing = diff > 0;
+        match increasing {
+            None => increasing = Some(is_increasing),
+            Some(dir) if dir != is_increasing => return false,
+            _ => {}
+        }
+        prev = level;
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -81,5 +110,11 @@ mod tests {
         let input = parse_input(EXAMPLE);
         let part1 = part1(&input);
         assert_eq!(part1, 2);
+    }
+
+    #[test]
+    fn test_part2() {
+        let input = parse_input(EXAMPLE);
+        assert_eq!(part2(&input), 4);
     }
 }

@@ -22,7 +22,10 @@ fn part1(input: &[Input]) -> usize {
     let mut acc = 0;
     // Brute force BFS initial solution
     for input in input {
-        let mut visited: HashSet<usize> = HashSet::new();
+        // Mark a state visited as soon as it's queued, not when it's
+        // dequeued - otherwise the same state can be pushed once per
+        // incoming path before dedup ever kicks in.
+        let mut visited: HashSet<usize> = HashSet::from([0]);
         let mut queue: VecDeque<(usize, usize)> = VecDeque::from([(0, 0)]);
 
         while let Some((btn_presses, state)) = queue.pop_front() {
@@ -32,12 +35,10 @@ fn part1(input: &[Input]) -> usize {
             }
             for wiring in &input.wiring {
                 let new_state = state ^ wiring;
-                if visited.contains(&new_state) {
-                    continue;
+                if visited.insert(new_state) {
+                    queue.push_back((btn_presses + 1, new_state));
                 }
-                queue.push_back((btn_presses + 1, new_state));
             }
-            visited.insert(state);
         }
     }
     acc
@@ -47,7 +48,7 @@ fn part1(input: &[Input]) -> usize {
 fn part2(input: &[Input]) -> usize {
     let acc: i64 = input
         .iter()
-        .filter_map(|input| branch_and_bound(input.lpbuilder.clone()))
+        .filter_map(|input| branch_and_bound(&input.lpbuilder))
         .sum();
     acc as usize
 }

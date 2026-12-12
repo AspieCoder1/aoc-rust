@@ -2,14 +2,11 @@ pub fn as_lines(input: &str) -> Vec<&str> {
     input.lines().collect()
 }
 
-pub fn parse_lines<T>(input: &str) -> Vec<T>
+pub fn parse_lines<T>(input: &str) -> Result<Vec<T>, T::Err>
 where
     T: std::str::FromStr,
-    <T as std::str::FromStr>::Err: std::fmt::Debug
 {
-    input.lines()
-        .map(|line| line.parse::<T>().unwrap())
-        .collect()
+    input.lines().map(str::parse).collect()
 }
 
 #[cfg(test)]
@@ -24,13 +21,13 @@ mod tests {
 
     #[test]
     fn test_parse_lines() {
-        let parsed: Vec<i32> = parse_lines("1\n2\n-3");
+        let parsed: Vec<i32> = parse_lines("1\n2\n-3").unwrap();
         assert_eq!(parsed, vec![1, 2, -3]);
     }
 
     #[test]
-    #[should_panic]
-    fn test_parse_lines_panics_on_invalid_input() {
-        let _: Vec<i32> = parse_lines("1\nnot a number");
+    fn test_parse_lines_returns_err_on_invalid_input() {
+        let result: Result<Vec<i32>, _> = parse_lines("1\nnot a number");
+        assert!(result.is_err());
     }
 }

@@ -42,7 +42,7 @@ pub fn part2(input: &Input) -> u64 {
 fn merge_intervals(intervals: &[Interval]) -> Vec<Interval> {
     // Add intervals to the heap
     let mut min_heap = BinaryHeap::new();
-    for interval in intervals.iter().cloned() {
+    for interval in intervals.iter().copied() {
         min_heap.push(Reverse(interval));
     }
 
@@ -63,7 +63,7 @@ fn merge_intervals(intervals: &[Interval]) -> Vec<Interval> {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 struct Interval {
     start: u64,
     end: u64,

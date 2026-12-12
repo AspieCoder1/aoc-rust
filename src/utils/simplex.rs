@@ -1,20 +1,10 @@
 //! # Linear programming solver
 //!
 //! Implements the [simplex method](<https://en.wikipedia.org/wiki/Simplex_algorithm>) to solve a linear programming problem.
-#![allow(unused)]
 
-use anyhow::Result;
-use approx::{abs_diff_eq, relative_eq};
-use colored::Colorize;
-use itertools::Itertools;
-use nalgebra::{ComplexField, Const, DMatrix, DVector, Dyn, OMatrix, U1, Vector1, stack};
 use num::rational::Rational64;
 use num::{Signed, Zero};
-use std::collections::{HashMap, VecDeque};
-use std::fmt;
-use std::fmt::Formatter;
 use std::ops::{Index, IndexMut};
-use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LPOps {
@@ -68,9 +58,9 @@ impl LPBuilder {
             .constraints
             .iter()
             .enumerate()
-            .filter(|&(ind, c)| c == &constraint)
+            .filter(|&(_ind, c)| c == &constraint)
             .map(|(ind, _)| ind)
-            .any(|ind| (self.ops[ind] == op && self.ans[ind] == ans));
+            .any(|ind| self.ops[ind] == op && self.ans[ind] == ans);
 
         if !constraint_exists {
             self.constraints.push(constraint);
@@ -181,39 +171,6 @@ impl LPBuilder {
         }
 
         lp
-    }
-}
-
-fn _subscript_variable(variable: char, ind: usize) -> String {
-    let ind_str = ind
-        .to_string()
-        .chars()
-        .map(|c| match c {
-            '0' => '\u{2080}',
-            '1' => '\u{2081}',
-            '2' => '\u{2082}',
-            '3' => '\u{2083}',
-            '4' => '\u{2084}',
-            '5' => '\u{2085}',
-            '6' => '\u{2086}',
-            '7' => '\u{2087}',
-            '8' => '\u{2088}',
-            '9' => '\u{2089}',
-            _ => c,
-        })
-        .collect::<String>();
-    format!("{}{}", variable, ind_str)
-}
-
-fn _pretty_print_variable(variable: char, ind: usize, term: f64) -> String {
-    let variable = _subscript_variable(variable, ind);
-
-    if term == 1_f64 {
-        variable
-    } else if term == -1_f64 {
-        format!("-{}", variable)
-    } else {
-        format!("{}{}", term, variable)
     }
 }
 

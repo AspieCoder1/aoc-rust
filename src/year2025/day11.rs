@@ -16,7 +16,7 @@ fn parse_input(data: &'_ str) -> Graph<'_> {
         .map(|line| {
             let mut split = line.split(": ");
             let source_node = split.next().unwrap();
-            let target_nodes = split.next().unwrap().split(" ").collect::<Vec<_>>();
+            let target_nodes = split.next().unwrap().split(' ').collect::<Vec<_>>();
             (source_node, target_nodes)
         })
         .collect::<HashMap<_, _>>()

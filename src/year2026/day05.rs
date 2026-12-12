@@ -14,7 +14,9 @@ enum Button {
     Backspace,
 }
 
-// Series of number base utility function
+/// Converts `n` to its octal digits, read as a decimal number (e.g. `9` -> `11`,
+/// since 9 in octal is "11"). Recurses on the more significant digits first
+/// (`n / 8`), then appends the current least-significant digit (`n % 8`).
 fn to_octal(n: usize) -> usize {
     if n == 0 {
         0
@@ -23,11 +25,14 @@ fn to_octal(n: usize) -> usize {
     }
 }
 
+/// Appends `right`'s digits onto the end of `left` (e.g. `prepend(12, 9)` ->
+/// `129`), shifting `left` left by however many digits `right` has.
 fn prepend(left: usize, right: usize) -> usize {
     let digits = if right == 0 { 1 } else { usize::ilog10(right) + 1 };
     left * 10_usize.pow(digits) + right
 }
 
+/// Replaces every occurrence of digit `from` in `val` with `to`.
 fn replace_digit(val: usize, from: usize, to: usize) -> usize {
     let (mut n, mut result, mut place) = (val, 0, 1);
 
@@ -91,6 +96,12 @@ fn parse_input(input: &str) -> anyhow::Result<Vec<Button>> {
     input.split_whitespace().map(str::parse).collect::<Result<Vec<_>, _>>()
 }
 
+/// Sum of every value reachable from 0 within at most 3 button presses.
+///
+/// Explored level-by-level with a (state, presses) queue so expansion stops
+/// once `presses == 3`; `reachable` accumulates every state seen at any
+/// level (0, 1, 2 or 3 presses), while `visited` just stops the same
+/// (state, presses) pair being queued twice.
 fn part1(input: &[Button]) -> usize {
     let mut reachable = HashSet::new();
     let mut visited = HashSet::new();
@@ -118,6 +129,9 @@ fn part1(input: &[Button]) -> usize {
     reachable.iter().sum()
 }
 
+/// Sum of every value reachable from 0 with any number of button presses,
+/// where a press that would push the display past 4 digits does nothing (so
+/// it's simply never explored, rather than being an error).
 fn part2(input: &[Button]) -> usize {
     let mut visited = HashSet::new();
     let mut queue = VecDeque::new();

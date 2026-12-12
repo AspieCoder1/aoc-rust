@@ -38,13 +38,15 @@ pub fn part1(input: &Input) -> usize {
     root_sizes.iter().take(3).product()
 }
 
-// Kruskal's Algorithm for Minimum Spanning Tree
+/// Runs Kruskal's algorithm (union-find over edges sorted by weight, cheapest
+/// first) to build a minimum spanning tree over all points, and returns a
+/// value derived from the last edge that merges the forest into one tree -
+/// i.e. the point pair that finally connects everything together.
 pub fn part2(input: &Input) -> usize {
     let n = input.points.len();
     let mut ds = DisjointSet::new(n);
     let mut last_edge = (0, 0);
 
-    // Kruskal's: Iterate through edges sorted by weight
     for (u, v) in get_closest_pairs(&input.points) {
         let u = u as usize;
         let v = v as usize;

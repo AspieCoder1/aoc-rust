@@ -64,6 +64,13 @@ fn calculate_perimeter(grid: &Grid<char>, region: &HashSet<Point>) -> usize {
     perimeter
 }
 
+/// Counts this region's corners, which part 2 uses in place of side count: for
+/// any closed polygon, the number of corners always equals the number of
+/// straight sides, since every side starts and ends at a turn. Each point is
+/// checked against all 4 quadrants around it for an outer corner (both
+/// cardinal neighbours are outside the region) or an inner corner (both
+/// cardinal neighbours are inside the region, but the diagonal neighbour
+/// isn't).
 fn calculate_corners(grid: &Grid<char>, region: &HashSet<Point>) -> usize {
     let mut corners = 0;
     let region_char = grid[*region.iter().next().unwrap()];

@@ -17,10 +17,12 @@ fn trees(grid: &Grid<char>) -> Vec<Point> {
     grid.all_positions(|&c| c == '#').collect()
 }
 
+/// Counts axis-aligned squares with all four corners on a `#`.
+///
+/// Axis-aligned squares always have their top edge within a single row, so
+/// only pairing columns that share a row (rather than all O(T^2) tree
+/// pairs) is enough to find every square.
 fn part1(grid: &Grid<char>) -> usize {
-    // Axis-aligned squares always have their top edge within a single row, so
-    // only pairing columns that share a row (rather than all O(T^2) tree
-    // pairs) is enough to find every square.
     let mut rows: Vec<Vec<i32>> = vec![Vec::new(); grid.height];
     for p in trees(grid) {
         rows[p.y as usize].push(p.x);
@@ -46,13 +48,15 @@ fn part1(grid: &Grid<char>) -> usize {
         .sum()
 }
 
+/// Counts squares of any rotation with all four corners on a `#`.
+///
+/// Every pair of trees is treated as one edge of a candidate square; the
+/// other two corners are found by rotating the edge vector 90 degrees in
+/// either direction. Each real square gets found once per edge (4 times),
+/// so the running total is divided by 4 at the end.
 fn part2(grid: &Grid<char>) -> usize {
     let trees = trees(grid);
 
-    // Every pair of trees is treated as one edge of a candidate square; the
-    // other two corners are found by rotating the edge vector 90 degrees in
-    // either direction. Each real square gets found once per edge (4 times),
-    // so the running total is divided by 4 at the end.
     let total: usize = trees
         .par_iter()
         .enumerate()

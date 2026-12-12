@@ -10,15 +10,15 @@ pub fn main(data: &str) -> Result<(u64, u64)> {
 }
 
 pub fn parse_input(input: &str) -> Result<Vec<Calculation>> {
-    let _max_length = input.lines().map(|line| line.len()).max().unwrap();
+    let max_length = input.lines().map(|line| line.len()).max().unwrap();
     let mut data = input
         .lines()
         .map(|line| line.chars().collect::<Vec<_>>())
         .collect::<Vec<_>>();
 
     for row in &mut data {
-        if row.len() < _max_length {
-            row.extend(vec![' '; _max_length - row.len()]);
+        if row.len() < max_length {
+            row.extend(vec![' '; max_length - row.len()]);
         }
     }
 
@@ -30,7 +30,7 @@ pub fn parse_input(input: &str) -> Result<Vec<Calculation>> {
         .filter(|&(_, &op)| op == '+' || op == '*')
         .map(|(idx, _)| idx)
         .collect::<Vec<_>>();
-    operator_idx.push(_max_length + 1);
+    operator_idx.push(max_length + 1);
 
     let mut calculations = Vec::new();
     for w in operator_idx.windows(2).map(|w| (w[0], w[1] - 1)) {

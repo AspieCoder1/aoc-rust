@@ -85,7 +85,7 @@ impl FromStr for Input {
         let mut ordering: HashMap<usize, HashSet<usize>> = HashMap::new();
 
         for comparison in orderings.lines() {
-            if let Some((left, right)) = comparison.split_once("|")
+            if let Some((left, right)) = comparison.split_once('|')
                 && let (Ok(left), Ok(right)) =
                     (left.trim().parse::<usize>(), right.trim().parse::<usize>())
             {

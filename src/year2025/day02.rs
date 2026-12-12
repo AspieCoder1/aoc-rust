@@ -1,5 +1,5 @@
 //! Advent of Code 2025 Day 2
-//! Link: <https://adventofcode.com/2025/day/3>
+//! Link: <https://adventofcode.com/2025/day/2>
 //!
 use anyhow::{anyhow, Context, Result};
 use std::collections::HashSet;

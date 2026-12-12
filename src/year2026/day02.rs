@@ -43,6 +43,13 @@ fn circular_distance(from: usize, to: usize) -> usize {
     if diff == 0 { 6 } else { diff as usize }
 }
 
+/// Sum of the maximum possible circular distance travelled, given freedom to
+/// reorder the input colours however we like.
+///
+/// Greedily moving to whichever remaining colour is currently farthest away
+/// is safe here because, from any fixed position, the 6 colours map
+/// bijectively onto distances `1..=6` - there are never ties to break, so
+/// "farthest available" is always a well-defined, unambiguous choice.
 fn part2(input: &[usize]) -> usize {
     let mut counts = [0usize; 6];
     for &colour in input {
@@ -52,7 +59,6 @@ fn part2(input: &[usize]) -> usize {
     let mut pos = RED;
     let mut total = 0;
     for _ in 0..input.len() {
-        // We can greedily pick the colour which maximises the circular distance at each step
         let next = (0..6)
             .filter(|colour| counts[*colour] > 0)
             .max_by_key(|&colour| circular_distance(pos, colour))

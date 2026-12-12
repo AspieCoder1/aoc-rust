@@ -15,10 +15,7 @@ pub fn main(data: &str) -> Result<(usize, usize)> {
 }
 
 fn parse_input(input: &str) -> Result<Vec<Input>> {
-    Ok(input
-        .lines()
-        .map(|line| line.parse::<Input>().unwrap())
-        .collect::<Vec<_>>())
+    input.lines().map(str::parse).collect()
 }
 
 fn part1(input: &[Input]) -> usize {
@@ -177,7 +174,6 @@ mod tests {
             },
         };
 
-        println!("{:?}", parsed[0].lpbuilder);
         assert_eq!(parsed[0], expected);
     }
 

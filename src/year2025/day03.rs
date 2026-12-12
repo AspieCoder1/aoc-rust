@@ -41,6 +41,11 @@ pub fn part2(input: &[Vec<u32>]) -> u64 {
     max_joltage::<12>(input)
 }
 
+/// Builds the largest possible `DIGITS`-digit number out of each bank by
+/// greedily taking the largest remaining digit at each position (skipping
+/// anything before it, since those digits can no longer be used for a later,
+/// more significant position). The const generic lets `DIGITS` be fixed per
+/// call (2 for part 1, 12 for part 2) while sharing the same logic.
 pub fn max_joltage<const DIGITS: usize>(input: &[Vec<u32>]) -> u64 {
     let mut answer = 0;
     for bank in input {

@@ -65,7 +65,7 @@ impl FromStr for Calibration {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let (value, equation) = s.split_once(": ").unwrap();
         let equation = equation
-            .split(" ")
+            .split(' ')
             .map(|x| x.parse())
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {

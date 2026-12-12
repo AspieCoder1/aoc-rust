@@ -26,12 +26,14 @@ fn counts(input: &[u64]) -> HashMap<u64, u32> {
     counts
 }
 
+/// Product of the 3 most frequent IDs.
 fn part1(input: &[u64]) -> u64 {
     let mut by_count: Vec<_> = counts(input).into_iter().collect();
     by_count.sort_unstable_by_key(|&(_, count)| Reverse(count));
     by_count.iter().take(3).map(|&(id, _)| id).product()
 }
 
+/// Product of the 3 least frequent IDs.
 fn part2(input: &[u64]) -> u64 {
     let mut by_count: Vec<_> = counts(input).into_iter().collect();
     by_count.sort_unstable_by_key(|&(_, count)| count);

@@ -9,11 +9,13 @@ pub fn main(data: &str) -> Result<(u32, u32)> {
     Ok((part1(&input), part2(&input)))
 }
 
+/// Parses the grid and pads it with a `#` border on all sides, so that
+/// `get_accessible_cells` can check a cell's neighbours without needing
+/// explicit bounds checks - a border cell never counts as accessible, so the
+/// flood fill naturally stops there.
 pub fn parse_input(input: &str) -> Result<Vec<Vec<char>>> {
-    // Read input
     let mut input: Vec<Vec<char>> = input.lines().map(|line| line.chars().collect()).collect();
 
-    // Add border to prevent boundary checks
     for row in &mut input {
         row.insert(0, '#');
         row.push('#');

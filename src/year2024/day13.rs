@@ -65,6 +65,7 @@ impl ClawMachine {
         );
         builder.add_constraint(vec![1, 0], LPOps::Lte, 100);
         builder.add_constraint(vec![0, 1], LPOps::Lte, 100);
+        // Minimise token cost: pressing button A costs 3 tokens, button B costs 1.
         builder.add_objective(vec![3, 1]);
         builder
     }
@@ -84,6 +85,7 @@ impl ClawMachine {
         );
         builder.add_constraint(vec![1, 0], LPOps::Gte, 100);
         builder.add_constraint(vec![0, 1], LPOps::Gte, 100);
+        // Minimise token cost: pressing button A costs 3 tokens, button B costs 1.
         builder.add_objective(vec![3, 1]);
         builder
     }

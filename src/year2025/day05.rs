@@ -84,7 +84,7 @@ impl FromStr for Input {
             intervals: intervals
                 .lines()
                 .map(|line| {
-                    let (a, b) = line.split_once("-").unwrap();
+                    let (a, b) = line.split_once('-').unwrap();
                     Interval {
                         start: a.parse().unwrap(),
                         end: b.parse().unwrap(),

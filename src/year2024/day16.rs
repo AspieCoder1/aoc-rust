@@ -14,6 +14,11 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
     Ok(solve(&grid))
 }
 
+/// Answers both parts in a single pass: a Dijkstra search over (position,
+/// direction) states finds the lowest cost to the end for part 1, while
+/// `predecessors` records every state that achieves that lowest cost at each
+/// step, so every tile on any optimal path can be recovered afterwards for
+/// part 2.
 fn solve(grid: &Grid<char>) -> (usize, usize) {
     let start = grid.find_pos(|&c| c == 'S').expect("No start");
     let end = grid.find_pos(|&c| c == 'E').expect("No end");

@@ -40,6 +40,11 @@ fn part1(robots: &[Robot], grid_size: (i32, i32)) -> usize {
     quads.iter().product()
 }
 
+/// Finds the first tick at which no two robots overlap. This is a heuristic,
+/// not a proven fact: the puzzle just asks for the tick that draws a
+/// recognisable picture, and in practice the first collision-free tick is
+/// that picture, since a picture dense enough to recognise is exceedingly
+/// unlikely to also be collision-free by chance at any other tick.
 fn part2(robots: &[Robot], grid_size: (i32, i32)) -> usize {
     let (w, h) = grid_size;
     // Part 2's Christmas tree logic is specific to the 101x103 challenge.

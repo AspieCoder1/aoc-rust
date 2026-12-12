@@ -289,4 +289,13 @@ v^^>>><<^^<>>^v^<v^vv<>v^<<>^<^v^v><^<<<><<^<v><v<>vv>>v><v^<vv<>v^<<^";
         let input = Input::from_str(LARGE_EXAMPLE).unwrap();
         assert_eq!(part1(&input), 10092);
     }
+
+    #[test]
+    fn test_part2_large_example() {
+        // The puzzle statement documents 9021 as the expected answer for
+        // this same large example once the warehouse is scaled up,
+        // exercising can_move's recursive double-wide-box logic.
+        let input = Input::from_str(LARGE_EXAMPLE).unwrap();
+        assert_eq!(part2(&input), 9021);
+    }
 }

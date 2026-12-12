@@ -43,19 +43,41 @@ fn get_visited_locations(input: &Grid<char>, start_pos: Point) -> HashSet<Point>
     visited
 }
 
+/// Maps a cardinal direction to a 0-3 index, for a flat visited-state array.
+fn direction_index(dir: Point) -> usize {
+    match (dir.x, dir.y) {
+        (0, -1) => 0, // Up
+        (1, 0) => 1,  // Right
+        (0, 1) => 2,  // Down
+        (-1, 0) => 3, // Left
+        _ => unreachable!("guard direction is always one of the four cardinal directions"),
+    }
+}
+
 /// Checks if placing an obstacle at `extra_obstacle` causes the guard to loop.
-fn check_does_loop(input: &Grid<char>, start_pos: Point, extra_obstacle: Point) -> bool {
-    // We use a simple 2D array or a BitSet for even more speed,
-    // but HashSet of (Point, Direction) is robust.
-    let mut seen = HashSet::new();
+///
+/// `seen` is a flat `(position, direction)` visited-state array reused
+/// across calls (one per candidate obstacle position) instead of hashing
+/// `(Point, Point)` pairs into a fresh `HashSet` each time - the grid is a
+/// small fixed domain, so direct indexing is both cheaper to allocate once
+/// and cheaper to clear than hashing, mirroring the approach in day14.
+fn check_does_loop(
+    input: &Grid<char>,
+    start_pos: Point,
+    extra_obstacle: Point,
+    seen: &mut [bool],
+) -> bool {
+    seen.fill(false);
     let mut curr = start_pos;
     let mut dir = Point::UP;
 
     loop {
         // If we've been at this position facing this way before, it's a loop
-        if !seen.insert((curr, dir)) {
+        let idx = (curr.y as usize * input.width + curr.x as usize) * 4 + direction_index(dir);
+        if seen[idx] {
             return true;
         }
+        seen[idx] = true;
 
         let next = curr + dir;
 
@@ -78,11 +100,16 @@ fn part2(input: &Grid<char>) -> usize {
     // Optimization: Only test positions that the guard actually visits in Part 1.
     // An obstacle elsewhere cannot possibly affect the path.
     let original_path = get_visited_locations(input, start_pos);
+    let n_states = input.width * input.height * 4;
 
     original_path
         .into_par_iter()
         .filter(|&pos| pos != start_pos)
-        .filter(|&pos| check_does_loop(input, start_pos, pos))
+        .map_init(
+            || vec![false; n_states],
+            |seen, pos| check_does_loop(input, start_pos, pos, seen),
+        )
+        .filter(|&does_loop| does_loop)
         .count()
 }
 

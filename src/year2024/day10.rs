@@ -107,10 +107,9 @@ mod tests {
 01329801
 10456732";
 
-    #[test]
-    fn test_day10_full() {
+    fn example_grid() -> Grid<u8> {
         let char_grid = Grid::<char>::from_str(EXAMPLE).unwrap();
-        let grid = Grid::from_vals(
+        Grid::from_vals(
             char_grid
                 .g
                 .iter()
@@ -118,8 +117,16 @@ mod tests {
                 .collect(),
             char_grid.width,
             char_grid.height,
-        );
-        assert_eq!(part1(&grid), 36);
-        assert_eq!(part2(&grid), 81);
+        )
+    }
+
+    #[test]
+    fn test_part1() {
+        assert_eq!(part1(&example_grid()), 36);
+    }
+
+    #[test]
+    fn test_part2() {
+        assert_eq!(part2(&example_grid()), 81);
     }
 }

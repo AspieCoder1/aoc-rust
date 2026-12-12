@@ -1,10 +1,10 @@
 //! Advent of Code 2024 Day 9
 //!
 //! Part 1: Two-pointer compaction
-//! Part 2: Interval Tree leftmost-fit defragmentation
+//! Part 2: Size-bucketed free-list defragmentation
 
-use crate::utils::interval_tree::{Interval, IntervalTree};
 use anyhow::{Context, Result};
+use std::collections::BTreeSet;
 
 pub fn main(input: &str) -> Result<(usize, usize)> {
     let data = parse_input(input.trim())?;
@@ -77,14 +77,22 @@ pub fn part1(input: &str) -> usize {
         .sum()
 }
 
-/// Part 2: Interval Tree to find leftmost available space for whole files
+/// Part 2: Size-bucketed free list to find leftmost available space for
+/// whole files.
+///
+/// Gap and file sizes in this puzzle are always a single digit (0-9), so
+/// free gaps can be bucketed by exact size into nine `BTreeSet`s of their
+/// start positions instead of walking/sorting every gap on every file -
+/// finding a fit is then just checking each of the (at most 9) buckets big
+/// enough for the file, which `BTreeSet`'s ordering makes an O(1) "first"
+/// lookup each.
 pub fn part2(input: &[FileBlock]) -> usize {
-    let mut tree = IntervalTree::<usize>::new();
+    let mut free: [BTreeSet<usize>; 10] = Default::default();
     let mut files = Vec::new();
 
     for block in input {
         if block.file_id == -1 {
-            tree.insert(block.start, block.end);
+            free[block.size()].insert(block.start);
         } else {
             files.push(*block);
         }
@@ -94,29 +102,29 @@ pub fn part2(input: &[FileBlock]) -> usize {
 
     // Process files from right to left (highest ID first)
     for mut file in files.into_iter().rev() {
-        // Safety check: if file.start is 0, there are no gaps before it
-        if file.start > 0 {
-            // Find all potential gaps to the left of the current file
-            let mut candidates = tree.find_all_overlapping(Interval::new(0, file.start - 1));
+        let size = file.size();
 
-            // Sort to ensure we pick the LEFTMOST fitting gap
-            candidates.sort_by_key(|c| c.low);
+        // Smallest start, among buckets big enough for this file, that's
+        // still to the left of the file's current position - the puzzle
+        // only ever moves files left, never right.
+        let fit = (size..=9)
+            .filter_map(|bucket_size| {
+                free[bucket_size]
+                    .first()
+                    .copied()
+                    .filter(|&start| start < file.start)
+                    .map(|start| (bucket_size, start))
+            })
+            .min_by_key(|&(_, start)| start);
 
-            if let Some(target) = candidates
-                .into_iter()
-                .find(|c| (c.high - c.low + 1) >= file.size())
-            {
-                // Remove the old gap
-                tree.delete(target.low, target.high);
+        if let Some((bucket_size, start)) = fit {
+            free[bucket_size].remove(&start);
+            file.start = start;
+            file.end = start + size - 1;
 
-                let f_size = file.size();
-                file.start = target.low;
-                file.end = target.low + f_size - 1;
-
-                // Re-insert remaining free space if the gap was larger than the file
-                if (target.high - target.low + 1) > f_size {
-                    tree.insert(target.low + f_size, target.high);
-                }
+            // Re-insert remaining free space if the gap was larger than the file
+            if bucket_size > size {
+                free[bucket_size - size].insert(start + size);
             }
         }
 

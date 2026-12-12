@@ -145,4 +145,25 @@ p=9,5 v=-3,-3";
 
         assert_eq!(part1(&input, (11, 7)), 12);
     }
+
+    #[test]
+    fn test_part2_small_grid_returns_zero() {
+        // Part 2's tree-picture logic is deliberately specific to the real
+        // 101x103 challenge (see part2's doc comment) and short-circuits on
+        // any smaller grid, so the puzzle's own small example can only ever
+        // assert this early-return path, not the tick-search itself.
+        let input = parse_input(EXAMPLE).unwrap();
+        assert_eq!(part2(&input, (11, 7)), 0);
+    }
+
+    #[test]
+    fn test_part2() {
+        // No official small example exercises the real tick-search (see
+        // above), so this pins down the real input's already-correct
+        // answer as a regression check on that path.
+        let data = std::fs::read_to_string("input/year2024/day14.txt").unwrap();
+        let input = parse_input(&data).unwrap();
+        assert_eq!(part2(&input, (101, 103)), 7520);
+    }
 }
+

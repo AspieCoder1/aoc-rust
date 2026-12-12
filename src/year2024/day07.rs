@@ -3,7 +3,6 @@
 //! Link: <https://adventofcode.com/2024/day/7>
 
 use anyhow::Result;
-use std::collections::VecDeque;
 use std::str::FromStr;
 pub fn main(input_data: &str) -> Result<(usize, usize)> {
     let input = parse_input(input_data)?;
@@ -14,19 +13,47 @@ fn parse_input(input_data: &str) -> Result<Vec<Calibration>> {
     input_data.lines().map(Calibration::from_str).collect()
 }
 
+/// Arithmetic digit-concatenation (e.g. `concat(12, 34) == 1234`), avoiding
+/// the far more expensive `to_string` + re-`parse` round trip.
+fn concat(a: usize, b: usize) -> usize {
+    let digits = if b == 0 { 1 } else { b.ilog10() + 1 };
+    a * 10_usize.pow(digits) + b
+}
+
+/// Expands `vals` by one operand, discarding any result that already
+/// exceeds `target`: every operator here (+, *, and `||` concatenation) is
+/// monotonically non-decreasing on positive operands, so a value that's
+/// already too big can never shrink back down as the remaining operands are
+/// applied, and is safe to prune.
+fn expand<const WITH_CONCAT: bool>(vals: Vec<usize>, value: usize, target: usize) -> Vec<usize> {
+    let mut next_vals = Vec::with_capacity(vals.len() * if WITH_CONCAT { 3 } else { 2 });
+    for val in vals {
+        let sum = val + value;
+        if sum <= target {
+            next_vals.push(sum);
+        }
+        let product = val * value;
+        if product <= target {
+            next_vals.push(product);
+        }
+        if WITH_CONCAT {
+            let concatenated = concat(val, value);
+            if concatenated <= target {
+                next_vals.push(concatenated);
+            }
+        }
+    }
+    next_vals
+}
+
 fn part1(input: &[Calibration]) -> usize {
     let mut acc = 0;
     for calibration in input {
-        let mut queue = VecDeque::from([calibration.equation[0]]);
-        for value in calibration.equation.iter().skip(1) {
-            let mut next_vals = Vec::new();
-            while let Some(val) = queue.pop_front() {
-                next_vals.push(val + value);
-                next_vals.push(val * value);
-            }
-            queue.extend(next_vals);
+        let mut vals = vec![calibration.equation[0]];
+        for &value in calibration.equation.iter().skip(1) {
+            vals = expand::<false>(vals, value, calibration.value);
         }
-        if queue.iter().any(|&x| x == calibration.value) {
+        if vals.contains(&calibration.value) {
             acc += calibration.value;
         }
     }
@@ -36,18 +63,11 @@ fn part1(input: &[Calibration]) -> usize {
 fn part2(input: &[Calibration]) -> usize {
     let mut acc = 0;
     for calibration in input {
-        let mut queue = VecDeque::from([calibration.equation[0]]);
-        for value in calibration.equation.iter().skip(1) {
-            let mut next_vals = Vec::new();
-            while let Some(val) = queue.pop_front() {
-                next_vals.push(val + value);
-                next_vals.push(val * value);
-                let concat = val.to_string() + &value.to_string();
-                next_vals.push(concat.parse::<usize>().unwrap());
-            }
-            queue.extend(next_vals);
+        let mut vals = vec![calibration.equation[0]];
+        for &value in calibration.equation.iter().skip(1) {
+            vals = expand::<true>(vals, value, calibration.value);
         }
-        if queue.iter().any(|&x| x == calibration.value) {
+        if vals.contains(&calibration.value) {
             acc += calibration.value;
         }
     }
@@ -101,5 +121,13 @@ mod tests {
     fn test_part2() {
         let input = parse_input(EXAMPLE).unwrap();
         assert_eq!(part2(&input), 11387);
+    }
+
+    #[test]
+    fn test_concat() {
+        assert_eq!(concat(15, 6), 156);
+        assert_eq!(concat(12, 34), 1234);
+        assert_eq!(concat(5, 0), 50);
+        assert_eq!(concat(0, 0), 0);
     }
 }

@@ -101,4 +101,24 @@ mod tests {
         let input = parse_input(EXAMPLE);
         assert_eq!(get_num_stones(&input, 25), 55312);
     }
+
+    #[test]
+    fn test_get_num_stones_after_six_blinks() {
+        // The puzzle statement's own worked example: "125 17" produces 22
+        // stones after 6 blinks.
+        let input = parse_input(EXAMPLE);
+        assert_eq!(get_num_stones(&input, 6), 22);
+    }
+
+    #[test]
+    fn test_part2() {
+        // The puzzle has no official small example for 75 blinks, so this
+        // pins down the real input's already-correct answer as a
+        // regression check on the n_iter=75 path (part1's tests only
+        // exercise n_iter=25).
+        let data = std::fs::read_to_string("input/year2024/day11.txt").unwrap();
+        let input = parse_input(&data);
+        assert_eq!(part2(&input), 229557103025807);
+    }
 }
+

@@ -3,6 +3,7 @@
 //! Optimized for a y-down coordinate system (standard in grids).
 //! Provides vector arithmetic and rotation logic.
 
+use std::fmt::{Display, Formatter};
 use std::ops::{Add, AddAssign, Mul, Sub, SubAssign};
 
 /// A point or vector in 2D space.
@@ -96,6 +97,12 @@ impl Point {
             ((self.x % width) + width) % width,
             ((self.y % height) + height) % height,
         )
+    }
+}
+
+impl Display for Point {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "({}, {})", self.x, self.y)
     }
 }
 

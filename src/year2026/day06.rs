@@ -2,35 +2,96 @@
 //! Link: <https://adventofcode.com/2026/day/6>
 //!
 
-use std::collections::{HashMap, HashSet, VecDeque};
-use anyhow::{ Result};
 use crate::utils::grid::Grid;
+use crate::utils::point::Point;
+use anyhow::Result;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 type Graph = HashMap<usize, HashSet<usize>>;
 
-pub fn main(input: &str) -> Result<(usize, usize)> {
+pub fn main(input: &str) -> Result<(usize, Point)> {
     let graph = construct_graph(input)?;
+    let point_mapping = [Point::new(47, 30), Point::new(29, 59), Point::new(56, 35)];
 
-    Ok((part1(&graph), 0))
+    Ok((part1(&graph), part2(&graph, &point_mapping, 2026)))
 }
 
+/// Finds the ID of the light in the exact middle of the grid.
 fn part1(graph: &Graph) -> usize {
     let grid = construct_grid(graph);
     // The puzzle guarantees an odd x odd grid, so there's an exact middle cell.
     grid.g[(grid.height / 2) * grid.width + grid.width / 2]
 }
 
+/// Finds the physical coordinates of light `target`, given the known physical
+/// coordinates of lights 1, 2 and 3 in `point_mapping`.
+///
+/// The grid's (row, col) layout is only correct up to some unknown rotation,
+/// reflection and translation relative to the real installation, so we can't
+/// read `target`'s physical position directly from its grid position. Instead
+/// every point is expressed as a combination of two basis vectors anchored at
+/// light 1:
+///
+///   u = p2 - p1
+///   v = p3 - p1
+///   w = p_target - p1
+///
+/// Assuming u and v are linearly independent, there's a unique (a, b) with
+///
+///   w = a*u + b*v
+///
+/// The trick: a and b are just w's coordinates in the (u, v) basis, so they're
+/// unaffected by whatever affine transform maps grid-space to physical space.
+/// That means the same (a, b) also relate the *physical* versions of u and v
+/// (u' = point_mapping[1] - point_mapping[0], v' defined the same way) to
+/// target's physical offset from point_mapping[0]:
+///
+///   target_physical = point_mapping[0] + a*u' + b*v'
+///
+/// (a, b) come from Cramer's rule on the 2x2 system above, with
+/// det(u, v) = u.x*v.y - u.y*v.x:
+///
+///   a = det(w, v) / det(u, v) = (w.x*v.y - w.y*v.x) / det(u, v)
+///   b = det(u, w) / det(u, v) = (w.y*u.x - w.x*u.y) / det(u, v)
+fn part2(graph: &Graph, point_mapping: &[Point; 3], target: usize) -> Point {
+    let grid = construct_grid(graph);
 
+    let p_target = grid.find_pos(|x| *x == target).unwrap();
+    let p1 = grid.find_pos(|x| *x == 1).unwrap();
+    let p2 = grid.find_pos(|x| *x == 2).unwrap();
+    let p3 = grid.find_pos(|x| *x == 3).unwrap();
+
+    let u = p2 - p1;
+    let v = p3 - p1;
+    let w = p_target - p1;
+
+    // a and b aren't necessarily whole numbers, so their numerators are kept
+    // separate from det_uv and only divided once, after the multiplication by
+    // u_transformed/v_transformed below, rather than rounding each of a and b
+    // down to an integer first.
+    let det_uv = u.x * v.y - u.y * v.x;
+    let a_num = w.x * v.y - w.y * v.x;
+    let b_num = w.y * u.x - w.x * u.y;
+
+    let u_transformed = point_mapping[1] - point_mapping[0];
+    let v_transformed = point_mapping[2] - point_mapping[0];
+
+    let combined = (u_transformed * a_num) + (v_transformed * b_num);
+    Point::new(combined.x / det_uv, combined.y / det_uv) + point_mapping[0]
+}
+
+/// Parses lines of the form `light-other,other,...` into an undirected
+/// adjacency map between light IDs.
 fn construct_graph(input: &str) -> Result<Graph> {
-    let mut graph = HashMap::new();
+    let mut graph: Graph = HashMap::new();
 
     for line in input.lines() {
-        let  (lhs, rhs) = line.split_once("-").unwrap();
+        let (lhs, rhs) = line.split_once('-').unwrap();
         let u = lhs.parse()?;
-        for node in rhs.split(",") {
+        for node in rhs.split(',') {
             let v = node.parse()?;
-            graph.entry(u).or_insert_with(HashSet::new).insert(v);
-            graph.entry(v).or_insert_with(HashSet::new).insert(u);
+            graph.entry(u).or_default().insert(v);
+            graph.entry(v).or_default().insert(u);
         }
     }
 
@@ -58,6 +119,21 @@ fn bfs_distances(graph: &Graph, start: usize) -> HashMap<usize, usize> {
     dist
 }
 
+/// Reconstructs the full `n x n` grid layout from the adjacency graph.
+///
+/// BFS distance from a single corner `origin` gives `row(x) + col(x)` (the
+/// Manhattan distance), but that sum alone can't separate `row` from `col`.
+/// So two more corners are used as extra reference points: of the three
+/// corners other than `origin`, the one furthest away is diagonally opposite,
+/// and the remaining two are equally close (`n - 1` away) - one on the same
+/// row as `origin`, the other on the same column. Call their BFS distances
+/// `dist_row` and `dist_col`; then for every node x:
+///
+///   row(x) = (dist_origin(x) + dist_row(x) - (n - 1)) / 2
+///   col(x) = (dist_origin(x) + dist_col(x) - (n - 1)) / 2
+///
+/// Swapping which of the two corners is treated as "row" vs "column" just
+/// transposes the whole grid, which is still a valid layout.
 fn construct_grid(graph: &Graph) -> Grid<usize> {
     let corners: Vec<usize> = graph
         .iter()
@@ -68,11 +144,6 @@ fn construct_grid(graph: &Graph) -> Grid<usize> {
     let origin = corners[0];
     let dist_origin = bfs_distances(graph, origin);
 
-    // Of the other three corners, the one furthest from `origin` is diagonally
-    // opposite; the remaining two are equally close (n - 1 away) and sit on
-    // the same row and same column as `origin` respectively. Which one we
-    // call "row" vs "column" doesn't matter: swapping them just transposes
-    // the whole grid, which is still a valid layout.
     let mut others: Vec<usize> = corners.into_iter().filter(|&c| c != origin).collect();
     others.sort_by_key(|&c| dist_origin[&c]);
     let (row_corner, col_corner) = (others[0], others[1]);
@@ -82,10 +153,6 @@ fn construct_grid(graph: &Graph) -> Grid<usize> {
 
     let n = (graph.len() as f64).sqrt().round() as usize;
 
-    // For any node x, dist_origin(x) = row(x) + col(x) (Manhattan distance).
-    // Since row_corner sits on the same row as origin but the far column,
-    // dist_origin(x) + dist_row(x) = 2*row(x) + (n - 1), and symmetrically
-    // for dist_col(x) and col(x).
     let mut cells = vec![0; n * n];
     for (&node, &d0) in &dist_origin {
         let row = (d0 + dist_row[&node] - (n - 1)) / 2;
@@ -95,7 +162,6 @@ fn construct_grid(graph: &Graph) -> Grid<usize> {
 
     Grid::from_vals(cells, n, n)
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -185,5 +251,12 @@ mod tests {
     fn test_part1() {
         let graph = construct_graph(EXAMPLE).unwrap();
         assert_eq!(part1(&graph), 6);
+    }
+
+    #[test]
+    fn test_part2() {
+        let graph = construct_graph(EXAMPLE).unwrap();
+        let point_mapping = [Point::new(11, 20), Point::new(10, 22), Point::new(12, 20)];
+        assert_eq!(part2(&graph, &point_mapping, 7), Point::new(12, 22));
     }
 }

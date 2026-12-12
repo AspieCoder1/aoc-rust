@@ -399,6 +399,62 @@ mod tests {
     }
 
     #[test]
+    fn test_index_mut() {
+        let mut g = rect_grid();
+        g[Point::new(0, 0)] = 'Z';
+        assert_eq!(g[Point::new(0, 0)], 'Z');
+        // Rest of the grid is untouched.
+        assert_eq!(g[Point::new(1, 0)], 'b');
+    }
+
+    #[test]
+    #[should_panic(expected = "Buffer size must match dimensions")]
+    fn test_from_vals_panics_on_size_mismatch() {
+        Grid::from_vals(vec!['a', 'b'], 2, 2);
+    }
+
+    #[test]
+    fn test_flip_lr() {
+        let g = rect_grid();
+        let flipped = g.flip_lr();
+        assert_eq!(flipped.width, 4);
+        assert_eq!(flipped.height, 2);
+        assert_eq!(flipped[Point::new(0, 0)], 'd');
+        assert_eq!(flipped[Point::new(3, 0)], 'a');
+        assert_eq!(flipped[Point::new(0, 1)], 'h');
+        assert_eq!(flipped[Point::new(3, 1)], 'e');
+    }
+
+    #[test]
+    fn test_display_formatting() {
+        let g = rect_grid();
+        assert_eq!(g.to_string(), "abcd\nefgh\n");
+    }
+
+    #[test]
+    fn test_is_inside_polygon() {
+        // 7x7 grid: a hollow 5x5 '#' ring with a '.' interior, surrounded by '.' exterior.
+        let g = Grid::from_str(
+            ".......\n\
+             .#####.\n\
+             .#...#.\n\
+             .#...#.\n\
+             .#...#.\n\
+             .#####.\n\
+             .......",
+        )
+        .unwrap();
+        let is_boundary = |&c: &char| c == '#';
+
+        // Interior point, inside the ring.
+        assert!(g.is_inside_polygon(Point::new(3, 3), is_boundary));
+        // Exterior point, left of the ring entirely but still in-grid.
+        assert!(!g.is_inside_polygon(Point::new(0, 3), is_boundary));
+        // On the boundary itself is never "inside".
+        assert!(!g.is_inside_polygon(Point::new(1, 3), is_boundary));
+    }
+
+    #[test]
     fn test_parsing_malformed_input() {
         // Inconsistent rows
         let res = Grid::<char>::from_str("abc\ndefg");

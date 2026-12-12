@@ -297,6 +297,25 @@ mod tests {
     }
 
     #[test]
+    fn test_display() {
+        assert_eq!(Point::new(3, -7).to_string(), "(3, -7)");
+    }
+
+    #[test]
+    fn test_points_between_same_point() {
+        let p = Point::new(2, 2);
+        assert_eq!(p.points_between(p), vec![p]);
+    }
+
+    #[test]
+    fn test_points_between_anti_diagonal() {
+        let p1 = Point::new(2, 0);
+        let p2 = Point::new(0, 2);
+        let pts = p1.points_between(p2);
+        assert_eq!(pts, vec![Point::new(2, 0), Point::new(1, 1), Point::new(0, 2)]);
+    }
+
+    #[test]
     fn test_wrap_logic() {
         // Test wrapping positive out-of-bounds
         let p1 = Point::new(105, 10);

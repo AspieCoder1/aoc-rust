@@ -47,7 +47,7 @@ fn part1(input: &[Input]) -> usize {
 fn part2(input: &[Input]) -> usize {
     let acc: i64 = input
         .iter()
-        .filter_map(|input| branch_and_bound(input.lpbuilder.clone(), input.wiring.len()))
+        .filter_map(|input| branch_and_bound(input.lpbuilder.clone()))
         .sum();
     acc as usize
 }

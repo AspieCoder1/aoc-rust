@@ -40,3 +40,11 @@ harness = false
 [[bench]]
 name = "grid_bench"
 harness = false
+
+[[bench]]
+name = "interval_tree_bench"
+harness = false
+
+[[bench]]
+name = "simplex_bench"
+harness = false

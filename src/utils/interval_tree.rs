@@ -291,6 +291,43 @@ mod tests {
     }
 
     #[test]
+    fn test_empty_tree_query() {
+        let tree: IntervalTree<i32> = IntervalTree::new();
+        assert_eq!(tree.find_at_point(5).len(), 0);
+        assert_eq!(tree.find_all_overlapping(Interval::new(0, 10)).len(), 0);
+    }
+
+    #[test]
+    fn test_find_all_overlapping_no_match() {
+        let mut tree = IntervalTree::new();
+        tree.insert(0, 5);
+        tree.insert(20, 25);
+
+        assert_eq!(tree.find_all_overlapping(Interval::new(10, 15)).len(), 0);
+    }
+
+    #[test]
+    fn test_touching_intervals() {
+        // Intervals that touch exactly at an endpoint count as overlapping...
+        assert!(Interval::new(1, 5).overlaps(&Interval::new(5, 10)));
+        // ...but disjoint ones with a gap do not.
+        assert!(!Interval::new(1, 5).overlaps(&Interval::new(6, 10)));
+
+        // merge_all should fuse touching intervals into one.
+        let merged = Interval::merge_all(vec![Interval::new(1, 5), Interval::new(5, 10)]);
+        assert_eq!(merged, vec![Interval::new(1, 10)]);
+    }
+
+    #[test]
+    fn test_from_merged_builds_disjoint_tree() {
+        // Two overlapping inputs should be merged into one interval before insertion.
+        let tree = IntervalTree::from_merged(vec![Interval::new(0, 10), Interval::new(5, 15)]);
+
+        assert_eq!(tree.find_all_overlapping(Interval::new(0, 15)).len(), 1);
+        assert_eq!(tree.find_at_point(12), vec![Interval::new(0, 15)]);
+    }
+
+    #[test]
     fn test_point_intervals_and_negatives() {
         let tree: IntervalTree<_> = vec![
             Interval::new(-10, -10),

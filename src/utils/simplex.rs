@@ -16,7 +16,7 @@ use std::fmt::Formatter;
 use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum LPOps {
+pub enum LPOps {
     Eq,
     Gte,
     Lte,
@@ -27,7 +27,7 @@ fn to_rational(x: i64) -> Rational64 {
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct LPBuilder {
+pub struct LPBuilder {
     pub(crate) objective: Vec<i64>,
     pub(crate) constraints: Vec<Vec<i64>>,
     pub(crate) ans: Vec<i64>,
@@ -35,16 +35,16 @@ pub(crate) struct LPBuilder {
 }
 
 impl LPBuilder {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
-    pub(crate) fn add_objective(&mut self, objective: Vec<i64>) -> &mut Self {
+    pub fn add_objective(&mut self, objective: Vec<i64>) -> &mut Self {
         self.objective = objective;
         self
     }
 
-    pub(crate) fn add_constraint(
+    pub fn add_constraint(
         &mut self,
         mut constraint: Vec<i64>,
         mut op: LPOps,
@@ -79,7 +79,7 @@ impl LPBuilder {
         self
     }
 
-    pub(crate) fn build(&self) -> LinearProgrammingProblem {
+    pub fn build(&self) -> LinearProgrammingProblem {
         let m = self.constraints.len();
         let n_x = self.constraints.first().map(|v| v.len()).unwrap_or(0);
 
@@ -217,6 +217,7 @@ fn _pretty_print_variable(variable: char, ind: usize, term: f64) -> String {
 }
 
 /// Solve LP problem using normal simplex method.
+#[derive(Clone)]
 pub struct LinearProgrammingProblem {
     /// The simplex tableau.
     tableau: Vec<Vec<Rational64>>,
@@ -334,6 +335,112 @@ impl LinearProgrammingProblem {
         }
     }
 
+    /// Inserts a new all-zero column at `pos` into every row (shifting
+    /// everything at/after `pos` right by one), and keeps `active` consistent
+    /// by bumping any basic-column index that was `>= pos`.
+    fn insert_zero_column(&mut self, pos: usize) {
+        for row in self.tableau.iter_mut() {
+            row.insert(pos, Rational64::zero());
+        }
+        for a in self.active.iter_mut() {
+            if *a >= pos {
+                *a += 1;
+            }
+        }
+    }
+
+    /// Adds one new bound constraint `x[k] <op> rhs` (exactly the kind of
+    /// single-variable bound `branch_and_bound` introduces at each node) to
+    /// an already-solved tableau, instead of rebuilding the whole LP from
+    /// `LPBuilder::build()` and re-running the full two-phase simplex from an
+    /// all-artificial starting basis.
+    ///
+    /// Columns always mean the same original variable regardless of how
+    /// other rows have been pivoted, so `x[k] <op> rhs` is first written
+    /// literally in terms of the original variables. If `x[k]` is currently
+    /// basic in some row, that row is subtracted out (the same elimination a
+    /// pivot performs) so the new row stays consistent with the existing
+    /// Gauss-Jordan form - every other already-basic column keeps its 0
+    /// elsewhere, since the row used for elimination already has 0 at those
+    /// columns. The new row gets its own fresh slack/surplus (and, if
+    /// needed, artificial) column, following the same layout
+    /// `LPBuilder::build()` uses. Call [`Self::maximize`] (or
+    /// [`Self::minimize`]) again afterwards to re-optimize from here - most
+    /// of the existing tableau is already optimal, so this is normally just
+    /// a handful of pivots rather than a full re-solve.
+    fn add_bound(&mut self, k: usize, op: LPOps, rhs: i64) {
+        let new_row_idx = self.n_constraints;
+        let mut row = vec![Rational64::zero(); self.tableau[0].len()];
+        row[k] = Rational64::ONE;
+        let mut rhs = to_rational(rhs);
+        let mut op = op;
+
+        if let Some(basic_row) = self.active[0..self.n_constraints]
+            .iter()
+            .position(|&c| c == k)
+        {
+            for (cell, &basic) in row.iter_mut().zip(&self.tableau[basic_row]) {
+                *cell -= basic;
+            }
+            rhs -= self.rhs(basic_row);
+        }
+
+        // Keep the RHS non-negative, the same way LPBuilder::add_constraint
+        // does, flipping the inequality direction if needed.
+        if rhs.is_negative() {
+            for v in row.iter_mut() {
+                *v = -*v;
+            }
+            rhs = -rhs;
+            op = match op {
+                LPOps::Lte => LPOps::Gte,
+                LPOps::Gte => LPOps::Lte,
+                LPOps::Eq => LPOps::Eq,
+            };
+        }
+
+        // This row's own slack/surplus column, inserted right before the
+        // existing artificial block so [x][slack][artificial][z][w][rhs]
+        // stays in order.
+        let slack_col = self.artificial_var_start;
+        let slack_val = match op {
+            LPOps::Lte => Rational64::ONE,
+            LPOps::Gte => -Rational64::ONE,
+            LPOps::Eq => Rational64::zero(),
+        };
+        self.insert_zero_column(slack_col);
+        row.insert(slack_col, slack_val);
+        self.artificial_var_start += 1;
+        self.z_col += 1;
+        self.rhs_col += 1;
+
+        let basic_col = if matches!(op, LPOps::Lte) {
+            slack_col
+        } else {
+            let art_col = self.z_col;
+            self.insert_zero_column(art_col);
+            row.insert(art_col, Rational64::ONE);
+            self.z_col += 1;
+            self.rhs_col += 1;
+            art_col
+        };
+
+        row[self.rhs_col] = rhs;
+
+        if !matches!(op, LPOps::Lte) {
+            // Price this new artificial into the Phase 1 objective row, the
+            // same way LPBuilder::build() prices out the initial artificials.
+            let p1_row = self.n_constraints + 1;
+            for (cell, &r) in self.tableau[p1_row].iter_mut().zip(&row) {
+                *cell -= r;
+            }
+        }
+
+        self.tableau.insert(new_row_idx, row);
+        self.active.insert(new_row_idx, basic_col);
+        self.n_constraints += 1;
+    }
+
     fn simplex(&mut self, obj_row: usize) -> SimplexResult {
         loop {
             let Some(enter) = self.pivot_col(obj_row) else {
@@ -389,12 +496,23 @@ impl LinearProgrammingProblem {
     }
 }
 
-pub(crate) fn branch_and_bound(root: LPBuilder, n: usize) -> Option<i64> {
+pub fn branch_and_bound(root: LPBuilder) -> Option<i64> {
     let mut best: Option<i64> = None;
-    let mut stack = vec![root];
-    while let Some(b) = stack.pop() {
-        let mut lp = b.clone().build();
-        let Some(obj) = lp.minimize() else {
+    let mut stack = vec![root.build()];
+    // Only the root needs the one-time Phase 2 sign flip `minimize()` does;
+    // every other node is a clone of an already-`minimize()`d instance (the
+    // sign flip must happen exactly once per LP, not once per node), so it
+    // re-optimizes via `maximize()` directly and negates the result itself.
+    let mut is_root = true;
+
+    while let Some(mut lp) = stack.pop() {
+        let obj = if is_root {
+            is_root = false;
+            lp.minimize()
+        } else {
+            lp.maximize().map(|n| -n)
+        };
+        let Some(obj) = obj else {
             continue; // infeasible/unbounded node
         };
         let node_lb = obj.ceil();
@@ -404,17 +522,24 @@ pub(crate) fn branch_and_bound(root: LPBuilder, n: usize) -> Option<i64> {
             continue;
         }
         let x = lp.solution_x();
-        if let Some((k, xk)) = x.iter().enumerate().find(|(_, v)| !v.is_integer()) {
+        // Branch on the most-fractional variable (closest to a half) rather
+        // than just the first one found - this tends to shrink the search
+        // tree compared to an arbitrary choice.
+        let half = Rational64::new(1, 2);
+        if let Some((k, xk)) = x
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| !v.is_integer())
+            .min_by_key(|&(_, v)| (*v - v.floor() - half).abs())
+        {
             let lo = xk.floor().to_integer();
             let hi = xk.ceil().to_integer();
-            let mut b_le = b.clone();
-            let mut v = vec![0; n];
-            v[k] = 1;
-            b_le.add_constraint(v.clone(), LPOps::Lte, lo);
-            let mut b_ge = b;
-            b_ge.add_constraint(v, LPOps::Gte, hi);
-            stack.push(b_le);
-            stack.push(b_ge);
+            let mut lp_le = lp.clone();
+            lp_le.add_bound(k, LPOps::Lte, lo);
+            let mut lp_ge = lp;
+            lp_ge.add_bound(k, LPOps::Gte, hi);
+            stack.push(lp_le);
+            stack.push(lp_ge);
         } else {
             let obj_i = obj.to_integer();
             best = Some(best.map_or(obj_i, |cur| cur.min(obj_i)));
@@ -455,5 +580,110 @@ mod tests {
     fn test_solve() {
         let mut solver = lp_solver();
         assert_eq!(solver.maximize(), Some(Rational64::from_integer(20)));
+    }
+
+    #[test]
+    fn test_add_constraint_normalizes_negative_rhs() {
+        let mut builder = LPBuilder::new();
+        builder.add_constraint(vec![1, 2], LPOps::Gte, -5);
+
+        assert_eq!(builder.constraints, vec![vec![-1, -2]]);
+        assert_eq!(builder.ops, vec![LPOps::Lte]);
+        assert_eq!(builder.ans, vec![5]);
+
+        // Eq's direction has no "flip" to undo, so it stays Eq.
+        let mut builder = LPBuilder::new();
+        builder.add_constraint(vec![1, 2], LPOps::Eq, -5);
+        assert_eq!(builder.ops, vec![LPOps::Eq]);
+    }
+
+    #[test]
+    fn test_add_constraint_dedups_identical_constraints() {
+        let mut builder = LPBuilder::new();
+        builder.add_constraint(vec![1, 2], LPOps::Lte, 10);
+        builder.add_constraint(vec![1, 2], LPOps::Lte, 10);
+        assert_eq!(builder.constraints.len(), 1);
+
+        // Same coefficients but a different RHS is not a duplicate.
+        builder.add_constraint(vec![1, 2], LPOps::Lte, 20);
+        assert_eq!(builder.constraints.len(), 2);
+    }
+
+    #[test]
+    fn test_minimize() {
+        // Minimising 2x + 3y subject to x + y >= 4 is cheapest by pushing all
+        // weight onto the cheaper variable x: x=4, y=0, cost=8.
+        let mut builder = LPBuilder::new();
+        builder.add_objective(vec![2, 3]);
+        builder.add_constraint(vec![1, 1], LPOps::Gte, 4);
+
+        let mut lp = builder.build();
+        assert_eq!(lp.minimize(), Some(Rational64::from_integer(8)));
+    }
+
+    #[test]
+    fn test_infeasible_returns_none() {
+        // x = 5 and x = 10 can't both hold.
+        let mut builder = LPBuilder::new();
+        builder.add_objective(vec![1]);
+        builder.add_constraint(vec![1], LPOps::Eq, 5);
+        builder.add_constraint(vec![1], LPOps::Eq, 10);
+
+        let mut lp = builder.build();
+        assert_eq!(lp.maximize(), None);
+    }
+
+    #[test]
+    fn test_unbounded_returns_none() {
+        // maximize x + y s.t. x - y <= 5: y can grow without limit alongside
+        // x, so the objective is unbounded above. Only Lte constraints are
+        // used, so the origin is always feasible and this None can only come
+        // from the Unbounded branch, not infeasibility.
+        let mut builder = LPBuilder::new();
+        builder.add_objective(vec![1, 1]);
+        builder.add_constraint(vec![1, -1], LPOps::Lte, 5);
+
+        let mut lp = builder.build();
+        assert_eq!(lp.maximize(), None);
+    }
+
+    #[test]
+    fn test_branch_and_bound_requires_branching() {
+        // minimize x + y s.t. 2x + 2y >= 7: the LP relaxation's optimum is
+        // 3.5 (fractional), so branch_and_bound must actually branch. The
+        // integer optimum is 4 (e.g. x=4, y=0).
+        let mut builder = LPBuilder::new();
+        builder.add_objective(vec![1, 1]);
+        builder.add_constraint(vec![2, 2], LPOps::Gte, 7);
+
+        assert_eq!(branch_and_bound(builder), Some(4));
+    }
+
+    #[test]
+    fn test_branch_and_bound_infeasible() {
+        let mut builder = LPBuilder::new();
+        builder.add_objective(vec![1]);
+        builder.add_constraint(vec![1], LPOps::Eq, 5);
+        builder.add_constraint(vec![1], LPOps::Eq, 6);
+
+        assert_eq!(branch_and_bound(builder), None);
+    }
+
+    #[test]
+    fn test_add_bound_matches_full_rebuild() {
+        // Warm-start path: solve once, then bound x[0] <= 1 and re-optimize
+        // from the existing tableau (what branch_and_bound does per node).
+        let mut warm = lp_builder().build();
+        assert!(warm.maximize().is_some());
+        warm.add_bound(0, LPOps::Lte, 1);
+        let warm_result = warm.maximize();
+
+        // Cold path: the same extra bound, but baked in from a full rebuild.
+        let mut cold_builder = lp_builder();
+        cold_builder.add_constraint(vec![1, 0, 0], LPOps::Lte, 1);
+        let mut cold = cold_builder.build();
+        let cold_result = cold.maximize();
+
+        assert_eq!(warm_result, cold_result);
     }
 }

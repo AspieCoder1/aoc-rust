@@ -224,6 +224,32 @@ mod tests {
     }
 
     #[test]
+    fn test_mapping_dsu_disjoint_groups() {
+        let mut dsu = MappingDisjointSet::new();
+        dsu.union("Alice", "Bob");
+        dsu.union("Charlie", "David");
+
+        assert!(!dsu.is_connected(&"Alice", &"Charlie"));
+        assert_eq!(dsu.num_sets(), 2);
+
+        let mut all_sets = dsu.get_all_sets();
+        for group in &mut all_sets {
+            group.sort_unstable();
+        }
+        all_sets.sort();
+        assert_eq!(all_sets, vec![vec!["Alice", "Bob"], vec!["Charlie", "David"]]);
+    }
+
+    #[test]
+    fn test_get_index_is_idempotent() {
+        let mut dsu = MappingDisjointSet::new();
+        let first = dsu.get_index(&"Alice");
+        let second = dsu.get_index(&"Alice");
+        assert_eq!(first, second);
+        assert_eq!(dsu.num_sets(), 1);
+    }
+
+    #[test]
     fn test_dynamic_push() {
         let mut dsu = DisjointSet::new(2);
         dsu.union(0, 1);

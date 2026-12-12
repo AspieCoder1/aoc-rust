@@ -19,14 +19,14 @@ fn parse_input(input: &str) -> Result<Vec<ClawMachine>> {
 fn part1(input: &[ClawMachine]) -> i64 {
     input
         .iter()
-        .filter_map(|claw_machine| branch_and_bound(claw_machine.to_part1_lp(), 2))
+        .filter_map(|claw_machine| branch_and_bound(claw_machine.to_part1_lp()))
         .sum()
 }
 
 fn part2(input: &[ClawMachine]) -> i64 {
     input
         .iter()
-        .filter_map(|claw_machine| branch_and_bound(claw_machine.to_part2_lp(), 2))
+        .filter_map(|claw_machine| branch_and_bound(claw_machine.to_part2_lp()))
         .sum()
 }
 

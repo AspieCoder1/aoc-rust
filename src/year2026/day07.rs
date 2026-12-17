@@ -12,8 +12,26 @@ use std::sync::OnceLock;
 use itertools::Itertools;
 
 pub fn main(input: &str) -> Result<(Point, Point)> {
-    Ok((part1(input)?, part2(input)?))
+    let graph = parse_input(input)?;
+    let resolved = resolve_locations(&graph);
+    Ok((get_resolved(&resolved, "SHOVEL")?, get_resolved(&resolved, "X")?))
 }
+
+fn get_resolved(resolved: &HashMap<String, Point>, name: &str) -> Result<Point> {
+    resolved
+        .get(name)
+        .copied()
+        .ok_or_else(|| anyhow!("{name} could not be resolved"))
+}
+
+/// Below this threshold, a potential pivot is treated as zero: this column's
+/// variable has no usable equation yet and is left undetermined.
+const PIVOT_EPSILON: f64 = 1e-9;
+
+/// Below this threshold, a coefficient left over after elimination is
+/// treated as fully eliminated, rather than a real dependency on some other,
+/// still-undetermined variable.
+const RESIDUAL_EPSILON: f64 = 1e-6;
 
 /// Assigns a stable column index to a location name the first time it's seen.
 fn intern(name: &str, index: &mut HashMap<String, usize>) -> usize {
@@ -85,7 +103,7 @@ fn resolve_locations(graph: &HashMap<String, Vec<Instruction>>) -> HashMap<Strin
         let pivot = (current..n_rows)
             .max_by(|&r1, &r2| rows[r1][col].abs().total_cmp(&rows[r2][col].abs()));
         let Some(pivot) = pivot else { continue };
-        if rows[pivot][col].abs() < 1e-9 {
+        if rows[pivot][col].abs() < PIVOT_EPSILON {
             continue; // no usable pivot in this column; leave the variable undetermined
         }
 
@@ -123,25 +141,13 @@ fn resolve_locations(graph: &HashMap<String, Vec<Instruction>>) -> HashMap<Strin
             let fully_determined = row[..n_vars]
                 .iter()
                 .enumerate()
-                .all(|(c, &coeff)| c == idx || coeff.abs() < 1e-6);
+                .all(|(c, &coeff)| c == idx || coeff.abs() < RESIDUAL_EPSILON);
             fully_determined.then(|| {
                 let point = Point::new(row[n_vars].round() as i32, row[n_vars + 1].round() as i32);
                 (name, point)
             })
         })
         .collect()
-}
-
-fn part1(input: &str) -> Result<Point> {
-    let graph = parse_input(input)?;
-    let resolved = resolve_locations(&graph);
-    Ok(resolved["SHOVEL"])
-}
-
-fn part2(input: &str) -> Result<Point> {
-    let graph = parse_input(input)?;
-    let resolved = resolve_locations(&graph);
-    Ok(resolved["X"])
 }
 
 #[derive(Debug, PartialEq)]
@@ -252,6 +258,22 @@ D is between E and B";
 
     #[test]
     fn test_part1() {
-        assert_eq!(part1(EXAMPLE).unwrap(), Point::new(10185, 13797));
+        let graph = parse_input(EXAMPLE).unwrap();
+        let resolved = resolve_locations(&graph);
+        assert_eq!(
+            get_resolved(&resolved, "SHOVEL").unwrap(),
+            Point::new(10185, 13797)
+        );
+    }
+
+    #[test]
+    fn test_resolve_locations_uses_reverse_relations() {
+        // HIDDEN has no definition of its own; it's only resolvable because
+        // TARGET's *second* definition ("is at") combines with its "between"
+        // definition to solve for it: HIDDEN = 2*TARGET - A = (20, 20).
+        let input = "A is at 0,0\nTARGET is between A and HIDDEN\nTARGET is at 10,10";
+        let graph = parse_input(input).unwrap();
+        let resolved = resolve_locations(&graph);
+        assert_eq!(resolved["HIDDEN"], Point::new(20, 20));
     }
 }

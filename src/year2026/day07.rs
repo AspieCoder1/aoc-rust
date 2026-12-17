@@ -1,5 +1,5 @@
 //! Advent of Code 2026 Day 7
-//! Link: <https://adventofcode.com/2026/day/6>
+//! Link: <https://adventofcode.com/2026/day/7>
 //!
 
 use std::collections::HashMap;
@@ -8,10 +8,10 @@ use std::sync::OnceLock;
 use anyhow::{anyhow, Result};
 use regex::Regex;
 use crate::utils::point::Point;
-use crate::year2026::day07::Instruction::{Between, From, Location};
+use crate::year2026::day07::Instruction::{Between, Location};
 
 pub fn main(input: &str) -> Result<(Point, usize)> {
-    Ok((part1(input), 0))
+    Ok((part1(input)?, 0))
 }
 
 fn get_location(
@@ -32,17 +32,17 @@ fn get_location(
             let y = (pos_a.y + pos_b.y) / 2;
             Point::new(x, y)
         }
-        From(delta, a) => *delta + get_location(graph, a, cache),
+        Instruction::From(delta, a) => *delta + get_location(graph, a, cache),
     };
 
     cache.insert(location.to_string(), point);
     point
 }
 
-fn part1(input: &str) -> Point {
-    let graph = parse_input(input).unwrap();
+fn part1(input: &str) -> Result<Point> {
+    let graph = parse_input(input)?;
     let mut cache = HashMap::new();
-    get_location(&graph, "SHOVEL", &mut cache)
+    Ok(get_location(&graph, "SHOVEL", &mut cache))
 }
 
 #[derive(Debug, PartialEq)]
@@ -72,9 +72,9 @@ impl FromStr for Instruction {
             Ok(Between(cap[1].parse()?, cap[2].parse()?))
         } else if let Some(cap) = re_f.captures(s) {
             let point = Point::new(cap[1].parse()?, cap[2].parse()?);
-            Ok(From(point, cap[3].parse()?))
+            Ok(Instruction::From(point, cap[3].parse()?))
         } else {
-            unreachable!()
+            Err(anyhow!("unrecognised instruction: {s}"))
         }
     }
 }
@@ -84,7 +84,7 @@ fn parse_input(input: &str) -> Result<HashMap<String, Instruction>> {
         .lines()
         .map(|line| {
             let (location, instruction) = line
-                .split_once(" ")
+                .split_once(' ')
                 .ok_or_else(|| anyhow!("malformed line: {line}"))?;
             Ok((location.parse()?, instruction.parse()?))
         })
@@ -110,7 +110,7 @@ D is between E and B";
     #[test]
     fn test_instructions_from_str() {
         assert_eq!(Instruction::from_str("is at 10606,13707").unwrap(), Location(Point::new(10606, 13707)));
-        assert_eq!(Instruction::from_str("is +17,-161 from A").unwrap(), From(Point::new(17, -161), "A".into()));
+        assert_eq!(Instruction::from_str("is +17,-161 from A").unwrap(), Instruction::From(Point::new(17, -161), "A".into()));
         assert_eq!(Instruction::from_str("is between E and B").unwrap(), Between("E".into(), "B".into()));
     }
 
@@ -119,10 +119,10 @@ D is between E and B";
         let input = parse_input(EXAMPLE).unwrap();
 
         assert_eq!(input["A"], Location(Point::new(10606, 13707)));
-        assert_eq!(input["B"], From(Point::new(17, -161), "A".into()));
-        assert_eq!(input["C"], From(Point::new(-91, 60), "D".into()));
+        assert_eq!(input["B"], Instruction::From(Point::new(17, -161), "A".into()));
+        assert_eq!(input["C"], Instruction::From(Point::new(-91, 60), "D".into()));
         assert_eq!(input["E"], Location(Point::new(10379, 13888)));
-        assert_eq!(input["G"], From(Point::new(0, 0), "H".into()));
+        assert_eq!(input["G"], Instruction::From(Point::new(0, 0), "H".into()));
         assert_eq!(input["SHOVEL"], Between("F".into(), "C".into()));
         assert_eq!(input["F"], Location(Point::new(9960, 13817)));
         assert_eq!(input["D"], Between("E".into(), "B".into()));
@@ -131,6 +131,6 @@ D is between E and B";
 
     #[test]
     fn test_part1() {
-        assert_eq!(part1(EXAMPLE), Point::new(10185, 13797));
+        assert_eq!(part1(EXAMPLE).unwrap(), Point::new(10185, 13797));
     }
 }

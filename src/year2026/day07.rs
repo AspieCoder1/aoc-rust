@@ -14,23 +14,35 @@ pub fn main(input: &str) -> Result<(Point, usize)> {
     Ok((part1(input), 0))
 }
 
-fn get_location(graph: &HashMap<String, Instruction>, location: &str) -> Point {
-    match &graph[location] {
+fn get_location(
+    graph: &HashMap<String, Instruction>,
+    location: &str,
+    cache: &mut HashMap<String, Point>,
+) -> Point {
+    if let Some(&point) = cache.get(location) {
+        return point;
+    }
+
+    let point = match &graph[location] {
         Location(point) => *point,
         Between(a, b) => {
-            let pos_a = get_location(graph, a);
-            let pos_b = get_location(graph, b);
+            let pos_a = get_location(graph, a, cache);
+            let pos_b = get_location(graph, b, cache);
             let x = (pos_a.x + pos_b.x) / 2;
             let y = (pos_a.y + pos_b.y) / 2;
             Point::new(x, y)
         }
-        From(delta, a) => *delta + get_location(graph, a),
-    }
+        From(delta, a) => *delta + get_location(graph, a, cache),
+    };
+
+    cache.insert(location.to_string(), point);
+    point
 }
 
 fn part1(input: &str) -> Point {
     let graph = parse_input(input).unwrap();
-    get_location(&graph, "SHOVEL")
+    let mut cache = HashMap::new();
+    get_location(&graph, "SHOVEL", &mut cache)
 }
 
 #[derive(Debug, PartialEq)]

@@ -111,6 +111,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "reads the real, gitignored puzzle input; run with `cargo test -- --ignored`"]
     fn test_part2() {
         // The puzzle has no official small example for 75 blinks, so this
         // pins down the real input's already-correct answer as a

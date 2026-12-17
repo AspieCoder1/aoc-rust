@@ -69,7 +69,7 @@ impl FromStr for Input {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Self> {
-        // Initialize Regexes
+        // Initialise Regexes
         let re_p = RE_PATTERN.get_or_init(|| Regex::new(r"\[([#.]+)\]").unwrap());
         let re_w = RE_WIRING.get_or_init(|| Regex::new(r"\(([\d,?]+)\)").unwrap());
         let re_j = RE_JOLTAGE.get_or_init(|| Regex::new(r"\{([\d|,]+)\}").unwrap());

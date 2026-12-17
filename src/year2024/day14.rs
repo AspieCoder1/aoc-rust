@@ -157,6 +157,7 @@ p=9,5 v=-3,-3";
     }
 
     #[test]
+    #[ignore = "reads the real, gitignored puzzle input; run with `cargo test -- --ignored`"]
     fn test_part2() {
         // No official small example exercises the real tick-search (see
         // above), so this pins down the real input's already-correct

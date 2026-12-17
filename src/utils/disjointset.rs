@@ -124,6 +124,11 @@ where
         self.inner.find(idx_a) == self.inner.find(idx_b)
     }
 
+    pub fn size_of(&mut self, item: &T) -> usize {
+        let idx = self.get_index(item);
+        self.inner.size_of(idx)
+    }
+
     pub fn num_sets(&self) -> usize {
         self.inner.num_sets
     }

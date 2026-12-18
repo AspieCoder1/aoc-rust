@@ -145,6 +145,23 @@ fn resolve(grid: &Grid<char>) -> Grid<char> {
     grid
 }
 
+/// Once 2 directions are known open (or known closed), the rest are forced
+/// closed (or open) by the "exactly two connections" rule - returns what
+/// to fill the remaining unknown directions with, or `None` if `k` isn't
+/// determined yet.
+fn decide_fill(k: [Option<bool>; 4]) -> Option<bool> {
+    let open = k.iter().filter(|s| **s == Some(true)).count();
+    let closed = k.iter().filter(|s| **s == Some(false)).count();
+
+    if open == 2 {
+        Some(false)
+    } else if closed == 2 {
+        Some(true)
+    } else {
+        None
+    }
+}
+
 fn try_resolve(
     p: Point,
     grid: &mut Grid<char>,
@@ -152,16 +169,7 @@ fn try_resolve(
     queue: &mut VecDeque<Point>,
 ) {
     let k = known[&p];
-    let open = k.iter().filter(|s| **s == Some(true)).count();
-    let closed = k.iter().filter(|s| **s == Some(false)).count();
-
-    // Once 2 directions are known open (or known closed), the rest are
-    // forced closed (or open) by the "exactly two connections" rule.
-    let fill = if open == 2 {
-        false
-    } else if closed == 2 {
-        true
-    } else {
+    let Some(fill) = decide_fill(k) else {
         return;
     };
 
@@ -276,14 +284,7 @@ fn try_resolve_loop(
     }
     known.insert(p, k);
 
-    let open = k.iter().filter(|s| **s == Some(true)).count();
-    let closed = k.iter().filter(|s| **s == Some(false)).count();
-
-    let fill = if open == 2 {
-        false
-    } else if closed == 2 {
-        true
-    } else {
+    let Some(fill) = decide_fill(k) else {
         return false;
     };
 

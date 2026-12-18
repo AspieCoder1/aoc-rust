@@ -64,8 +64,8 @@ impl PartialOrd for State {
     }
 }
 
-/// We now need to find the shortest distance using broadcast mode where each robot moves using the same instruction
-/// Can implement this using A* search. We use the heuristic h(x) where h(x) is the maximum BFS distances of a robot to a shelter.
+/// Product of each grid's fewest broadcast instructions needed to move
+/// every robot onto a shelter.
 fn part2(input: &Input) -> usize {
     input.iter().map(a_star).product()
 }

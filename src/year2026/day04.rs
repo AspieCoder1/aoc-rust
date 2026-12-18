@@ -27,7 +27,9 @@ fn matches_period(barcode: &str, period: usize) -> bool {
 fn find_min_instructions(barcode: &str) -> usize {
     (1..=barcode.len())
         .find(|&period| matches_period(barcode, period))
-        .unwrap_or(0)
+        // period == barcode.len() always matches (each index maps to its
+        // own slot), so the range always finds something.
+        .expect("a full-length period always matches")
 }
 
 fn part1(input: &str) -> usize {

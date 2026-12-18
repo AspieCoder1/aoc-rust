@@ -38,22 +38,23 @@ fn triangular_number(n: usize) -> usize {
 /// step's reversal to the earlier position it was copied from, and repeat
 /// until the position lands inside the original seed.
 fn solve(input: &Input) -> String {
+    let seed = input.seed.as_bytes();
     let mut result = String::new();
 
-    for pos in input.start..input.start+input.length {
+    for pos in input.start..input.start + input.length {
         let mut i = pos;
 
-        while i > input.seed.len() {
+        while i > seed.len() {
             // n satisfies n^2 + n - 2*(i - l) >= 0; solving via the quadratic
             // formula gives n = [-1 + sqrt(1 + 8*(i - l))] / 2. The block's
             // k-th character (k = (i-l) - Tri(n-1)) came from position
             // 2n - k, which simplifies to n + Tri(n) + l - i.
-            let diff = (i - input.seed.len()) as f64;
+            let diff = (i - seed.len()) as f64;
             let step_added = f64::ceil((-1.0_f64 + f64::sqrt(1_f64 + 8_f64 * diff)) / 2.0_f64) as usize;
 
-            i = step_added + triangular_number(step_added) + input.seed.len() - i;
+            i = step_added + triangular_number(step_added) + seed.len() - i;
         }
-        result.push(input.seed.chars().nth(i - 1).unwrap());
+        result.push(seed[i - 1] as char);
     }
     result
 }
@@ -75,7 +76,7 @@ impl FromStr for Input {
             .next()
             .ok_or_else(|| anyhow!("Empty input"))?
             .strip_prefix("Seed: ")
-            .ok_or(anyhow!("Empty input"))?
+            .ok_or(anyhow!("Invalid seed line"))?
             .to_owned();
         let start = lines
             .next()

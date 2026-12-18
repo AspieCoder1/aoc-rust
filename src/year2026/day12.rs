@@ -202,15 +202,15 @@ impl Graph {
 
     /// Runs Dijkstra's algorithm from `src`, filling `dist` (sized to this
     /// graph's node count) with each node's distance, or `UNREACHABLE` if
-    /// it's never reached. `dist` is caller-owned so it can be reused
-    /// across many calls instead of allocating fresh storage every time -
-    /// this runs once per exterior point per room per depth, so reusing
-    /// one scratch buffer avoids a lot of allocator churn.
-    fn dijkstra(&self, src: usize, dist: &mut [usize]) {
+    /// it's never reached. `dist` and `queue` are caller-owned so they can
+    /// be reused across many calls instead of allocating fresh storage
+    /// every time - this runs once per exterior point per room per depth,
+    /// so reusing scratch buffers avoids a lot of allocator churn.
+    fn dijkstra(&self, src: usize, dist: &mut [usize], queue: &mut BinaryHeap<Reverse<(usize, usize)>>) {
         dist.fill(UNREACHABLE);
         dist[src] = 0;
 
-        let mut queue = BinaryHeap::new();
+        queue.clear();
         queue.push(Reverse((0, src)));
 
         while let Some(Reverse((d, v))) = queue.pop() {
@@ -241,10 +241,12 @@ fn compress_recursive(room: &Grid<char>, prev_table: &HashMap<char, Boundary>) -
 
     // Resolve every cell's child Boundary once up front, rather than
     // repeating the HashMap/Grid lookup on every later access.
-    let children: Vec<&Boundary> = (0..rows)
-        .flat_map(|r| (0..cols).map(move |c| (r, c)))
-        .map(|(r, c)| &prev_table[&room[Point::new(c as i32, r as i32)]])
-        .collect();
+    let mut children = Vec::with_capacity(rows * cols);
+    for r in 0..rows {
+        for c in 0..cols {
+            children.push(&prev_table[&room[Point::new(c as i32, r as i32)]]);
+        }
+    }
     let child = |r: usize, c: usize| children[r * cols + c];
     let child_width = child(0, 0).width;
 
@@ -330,13 +332,14 @@ fn compress_recursive(room: &Grid<char>, prev_table: &HashMap<char, Boundary>) -
         add_candidates(r, cols - 1, r, Side::Right);
     }
 
-    // One scratch buffer, reused for every exterior point's Dijkstra run,
+    // Scratch buffers, reused for every exterior point's Dijkstra run,
     // rather than allocating fresh storage on each of the (up to a few
     // hundred) calls.
     let mut dist = vec![UNREACHABLE; total];
+    let mut queue = BinaryHeap::new();
     let mut raw = vec![vec![UNREACHABLE; candidates.len()]; candidates.len()];
     for (a, &src) in candidate_nodes.iter().enumerate() {
-        graph.dijkstra(src, &mut dist);
+        graph.dijkstra(src, &mut dist, &mut queue);
         for (b, &dst) in candidate_nodes.iter().enumerate() {
             if a != b {
                 raw[a][b] = dist[dst];

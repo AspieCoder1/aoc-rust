@@ -53,9 +53,6 @@ fn parse_input(input: &str) -> Result<Input> {
 }
 
 fn parse_room(lines: &[&str]) -> Result<Room> {
-    // Two equal-sized grids back to back: the recursive layout, then the
-    // mundane one - room size varies (5x5 in the example, 19x19 in the
-    // real input), so split dynamically rather than assuming 5x5.
     if !lines.len().is_multiple_of(2) {
         return Err(anyhow!(
             "expected an even number of grid lines, found {}",
@@ -80,40 +77,38 @@ enum Side {
     Right,
 }
 
-/// (side, raw position along that side) for a boundary point.
+const SIDES: [Side; 4] = [Side::Top, Side::Bottom, Side::Left, Side::Right];
+
+/// A boundary point: a side, plus its raw position along that side.
 type Points = Vec<(Side, usize)>;
 
 /// Sentinel distance meaning "no path between these two points".
 const UNREACHABLE: usize = usize::MAX;
 
 /// Dense n x n pairwise distances between boundary points, indexed by
-/// local id (index into a `Points` list). n stays small in practice (this
-/// puzzle's rooms only ever stay connected through a handful of points),
-/// so a dense matrix is both simpler and faster than hashing pairs.
+/// local id (index into a `Points` list).
 type Dists = Vec<Vec<usize>>;
 
-/// Representation of a room's boundary, pruned to only the points that
-/// actually reach something else - a point that's isolated (never
-/// connecting to anything beyond itself) is dropped rather than carried
-/// forward, since it contributes nothing to any future use of this room
-/// and its count would otherwise grow by a factor of 5 every level.
+/// A room's boundary, pruned down to only the points that reach somewhere
+/// else - an isolated point is dropped rather than carried forward, since
+/// it contributes nothing to any future use of this room.
 struct Boundary {
-    /// How many points sit along each side of the boundary at this depth,
-    /// nᵈ where n is the mundane room's size - note this is the full raw
-    /// width, not `points.len()`, since most raw positions are pruned.
+    /// The full raw width each side would have at this depth - note this
+    /// is not `points.len()`, since most raw positions get pruned away.
     width: usize,
-    /// The surviving points - the index into this Vec is this Boundary's
-    /// own local id, used as the key space for `dists`.
     points: Points,
-    /// Self-pairs are always `UNREACHABLE` (trivially 0, not worth
-    /// keeping).
     dists: Dists,
 }
 
-/// Given candidate boundary points and the dense (self-pair-free)
-/// distances between them, drops any candidate that never reaches
-/// another one and reindexes the survivors to a dense 0..len() local id
-/// space.
+impl Boundary {
+    /// The local id of a surviving point at (side, pos), if it has one.
+    fn local_id(&self, side: Side, pos: usize) -> Option<usize> {
+        self.points.iter().position(|&(s, p)| s == side && p == pos)
+    }
+}
+
+/// Drops candidates that never reach another one, reindexing survivors to
+/// a dense 0..len() local id space.
 fn prune(candidates: &[(Side, usize)], raw: &Dists) -> (Points, Dists) {
     let n = candidates.len();
     let live: Vec<usize> = (0..n)
@@ -129,52 +124,44 @@ fn prune(candidates: &[(Side, usize)], raw: &Dists) -> (Points, Dists) {
     (points, dists)
 }
 
+/// The single opening on a mundane room's side, if it has one.
+fn opening(room: &Grid<char>, side: Side) -> Option<Point> {
+    let (width, height) = (room.width as i32, room.height as i32);
+
+    match side {
+        Side::Top => (0..width).map(|x| Point::new(x, 0)).find(|&p| room[p] == '.'),
+        Side::Bottom => (0..width)
+            .map(|x| Point::new(x, height - 1))
+            .find(|&p| room[p] == '.'),
+        Side::Left => (0..height).map(|y| Point::new(0, y)).find(|&p| room[p] == '.'),
+        Side::Right => (0..height)
+            .map(|y| Point::new(width - 1, y))
+            .find(|&p| room[p] == '.'),
+    }
+}
+
 /// Compresses a mundane room into a boundary representation.
 fn compress_mundane(room: &Grid<char>) -> Result<Boundary> {
-    let width = room.width as i32;
-    let height = room.height as i32;
+    let openings = SIDES
+        .iter()
+        .map(|&side| opening(room, side).ok_or_else(|| anyhow!("missing opening on side {side:?}")))
+        .collect::<Result<Vec<_>>>()?;
 
-    let top = (0..width)
-        .find(|&x| room[Point::new(x, 0)] == '.')
-        .map(|x| Point::new(x, 0));
-    let bottom = (0..width)
-        .find(|&x| room[Point::new(x, height - 1)] == '.')
-        .map(|x| Point::new(x, height - 1));
-    let left = (0..height)
-        .find(|&y| room[Point::new(0, y)] == '.')
-        .map(|y| Point::new(0, y));
-    let right = (0..height)
-        .find(|&y| room[Point::new(width - 1, y)] == '.')
-        .map(|y| Point::new(width - 1, y));
+    let mut raw = vec![vec![UNREACHABLE; openings.len()]; openings.len()];
+    for (i, &from) in openings.iter().enumerate() {
+        let dist = room.bfs(from, |_, &c| c == '.');
 
-    let candidates = [
-        (Side::Top, top),
-        (Side::Bottom, bottom),
-        (Side::Left, left),
-        (Side::Right, right),
-    ];
-
-    let mut raw = vec![vec![UNREACHABLE; candidates.len()]; candidates.len()];
-    for (i, &(_, p)) in candidates.iter().enumerate() {
-        let p = p.ok_or_else(|| anyhow!("missing opening on side {i}"))?;
-        let d = room.bfs(p, |_, &c| c == '.');
-
-        for (j, &(_, q)) in candidates.iter().enumerate() {
-            if i == j {
-                continue;
-            }
-            let q = q.ok_or_else(|| anyhow!("missing opening on side {j}"))?;
-            // Not every pair of openings is necessarily connected within
-            // this one room - leave the sentinel rather than panic.
-            if let Some(&dist) = d.get(&q) {
-                raw[i][j] = dist;
+        for (j, &to) in openings.iter().enumerate() {
+            if i != j
+                && let Some(&d) = dist.get(&to)
+            {
+                raw[i][j] = d;
             }
         }
     }
 
-    let candidate_sides: Vec<(Side, usize)> =
-        candidates.iter().map(|&(side, _)| (side, 0)).collect();
-    let (points, dists) = prune(&candidate_sides, &raw);
+    let candidates: Points = SIDES.iter().map(|&side| (side, 0)).collect();
+    let (points, dists) = prune(&candidates, &raw);
 
     Ok(Boundary {
         width: 1,
@@ -194,7 +181,6 @@ impl Graph {
         }
     }
 
-    /// Add an edge to the graph.
     fn add_edge(&mut self, u: usize, v: usize, w: usize) {
         self.adj[u].push((v, w));
         self.adj[v].push((u, w));
@@ -202,10 +188,8 @@ impl Graph {
 
     /// Runs Dijkstra's algorithm from `src`, filling `dist` (sized to this
     /// graph's node count) with each node's distance, or `UNREACHABLE` if
-    /// it's never reached. `dist` and `queue` are caller-owned so they can
-    /// be reused across many calls instead of allocating fresh storage
-    /// every time - this runs once per exterior point per room per depth,
-    /// so reusing scratch buffers avoids a lot of allocator churn.
+    /// unreached. `dist` and `queue` are caller-owned scratch space, reused
+    /// across calls to avoid repeated allocation.
     fn dijkstra(&self, src: usize, dist: &mut [usize], queue: &mut BinaryHeap<Reverse<(usize, usize)>>) {
         dist.fill(UNREACHABLE);
         dist[src] = 0;
@@ -228,77 +212,64 @@ impl Graph {
     }
 }
 
-/// Compresses a room deployed one level deeper, given its already-compressed
-/// recursive grid of children, into a boundary representation.
-///
-/// Each child only contributes its own already-pruned live points - most
-/// of a child's raw `width` worth of positions are dead ends, so neither
-/// the graph nor the number of Dijkstra runs grows with depth, only with
-/// however many points each room type genuinely stays connected through.
-fn compress_recursive(room: &Grid<char>, prev_table: &HashMap<char, Boundary>) -> Boundary {
-    let rows = room.height;
-    let cols = room.width;
-
-    // Resolve every cell's child Boundary once up front, rather than
-    // repeating the HashMap/Grid lookup on every later access.
-    let mut children = Vec::with_capacity(rows * cols);
-    for r in 0..rows {
-        for c in 0..cols {
-            children.push(&prev_table[&room[Point::new(c as i32, r as i32)]]);
+/// Resolves every cell of a room's recursive grid to its already-compressed
+/// child Boundary, in row-major order.
+fn resolve_children<'a>(room: &Grid<char>, table: &'a HashMap<char, Boundary>) -> Vec<&'a Boundary> {
+    let mut children = Vec::with_capacity(room.width * room.height);
+    for r in 0..room.height {
+        for c in 0..room.width {
+            children.push(&table[&room[Point::new(c as i32, r as i32)]]);
         }
     }
-    let child = |r: usize, c: usize| children[r * cols + c];
-    let child_width = child(0, 0).width;
+    children
+}
 
-    // Graph-node-id offset for each child, based on how many live points
-    // it actually has left, not its full theoretical width.
-    let mut offset = vec![0usize; rows * cols];
-    let mut total = 0usize;
-    for r in 0..rows {
-        for c in 0..cols {
-            offset[r * cols + c] = total;
-            total += child(r, c).points.len();
-        }
+/// Each cell's starting node id in the shared graph, plus the total node
+/// count - a cell contributes one node per surviving point it has.
+fn node_offsets(children: &[&Boundary]) -> (Vec<usize>, usize) {
+    let mut offset = Vec::with_capacity(children.len());
+    let mut total = 0;
+    for child in children {
+        offset.push(total);
+        total += child.points.len();
     }
+    (offset, total)
+}
+
+/// Builds the graph for one level up: nodes are every cell's surviving
+/// points, edges are each cell's own internal distances plus weight-1
+/// steps across shared walls between matching raw positions.
+fn build_graph(rows: usize, cols: usize, children: &[&Boundary], offset: &[usize], total: usize) -> Graph {
     let node_id = |r: usize, c: usize, local: usize| offset[r * cols + c] + local;
-
-    // A child's local id for a given (side, raw position), if that point
-    // survived pruning in its own Boundary.
-    let find =
-        |b: &Boundary, side: Side, pos: usize| b.points.iter().position(|&(s, p)| s == side && p == pos);
-
     let mut graph = Graph::new(total);
 
     for r in 0..rows {
         for c in 0..cols {
-            let b = child(r, c);
+            let cell = children[r * cols + c];
 
-            // Internal edges: this child's own already-pruned distances.
-            for a in 0..b.points.len() {
-                for bb in (a + 1)..b.points.len() {
-                    if b.dists[a][bb] != UNREACHABLE {
-                        graph.add_edge(node_id(r, c, a), node_id(r, c, bb), b.dists[a][bb]);
+            for a in 0..cell.points.len() {
+                for b in (a + 1)..cell.points.len() {
+                    if cell.dists[a][b] != UNREACHABLE {
+                        graph.add_edge(node_id(r, c, a), node_id(r, c, b), cell.dists[a][b]);
                     }
                 }
             }
 
-            // Adjacency edges: weight 1, matched by raw position along the
-            // shared wall - only where both sides still have a live point.
             if c + 1 < cols {
-                let left = child(r, c + 1);
-                for (i, &(side, pos)) in b.points.iter().enumerate() {
+                let right_neighbour = children[r * cols + c + 1];
+                for (i, &(side, pos)) in cell.points.iter().enumerate() {
                     if side == Side::Right
-                        && let Some(j) = find(left, Side::Left, pos)
+                        && let Some(j) = right_neighbour.local_id(Side::Left, pos)
                     {
                         graph.add_edge(node_id(r, c, i), node_id(r, c + 1, j), 1);
                     }
                 }
             }
             if r + 1 < rows {
-                let top = child(r + 1, c);
-                for (i, &(side, pos)) in b.points.iter().enumerate() {
+                let below_neighbour = children[(r + 1) * cols + c];
+                for (i, &(side, pos)) in cell.points.iter().enumerate() {
                     if side == Side::Bottom
-                        && let Some(j) = find(top, Side::Top, pos)
+                        && let Some(j) = below_neighbour.local_id(Side::Top, pos)
                     {
                         graph.add_edge(node_id(r, c, i), node_id(r + 1, c, j), 1);
                     }
@@ -307,46 +278,75 @@ fn compress_recursive(room: &Grid<char>, prev_table: &HashMap<char, Boundary>) -
         }
     }
 
-    // This composite's own exterior candidates, drawn only from children's
-    // already-pruned live points, expressed in parent raw-position terms.
-    let mut candidates = Vec::new();
-    let mut candidate_nodes = Vec::new();
-    let mut add_candidates = |r: usize, c: usize, band: usize, side: Side| {
-        for (i, &(s, pos)) in child(r, c).points.iter().enumerate() {
+    graph
+}
+
+/// This composite's own boundary candidates: each one is a (side, raw
+/// position) in the parent's coordinate space, paired with the graph node
+/// it maps to.
+fn exterior_candidates(
+    rows: usize,
+    cols: usize,
+    children: &[&Boundary],
+    offset: &[usize],
+    child_width: usize,
+) -> (Points, Vec<usize>) {
+    let node_id = |r: usize, c: usize, local: usize| offset[r * cols + c] + local;
+
+    let mut points = Vec::new();
+    let mut nodes = Vec::new();
+    let mut collect = |r: usize, c: usize, band: usize, side: Side| {
+        for (i, &(s, pos)) in children[r * cols + c].points.iter().enumerate() {
             if s == side {
-                candidates.push((side, band * child_width + pos));
-                candidate_nodes.push(node_id(r, c, i));
+                points.push((side, band * child_width + pos));
+                nodes.push(node_id(r, c, i));
             }
         }
     };
+
     for c in 0..cols {
-        add_candidates(0, c, c, Side::Top);
-    }
-    for c in 0..cols {
-        add_candidates(rows - 1, c, c, Side::Bottom);
+        collect(0, c, c, Side::Top);
+        collect(rows - 1, c, c, Side::Bottom);
     }
     for r in 0..rows {
-        add_candidates(r, 0, r, Side::Left);
-    }
-    for r in 0..rows {
-        add_candidates(r, cols - 1, r, Side::Right);
+        collect(r, 0, r, Side::Left);
+        collect(r, cols - 1, r, Side::Right);
     }
 
-    // Scratch buffers, reused for every exterior point's Dijkstra run,
-    // rather than allocating fresh storage on each of the (up to a few
-    // hundred) calls.
-    let mut dist = vec![UNREACHABLE; total];
+    (points, nodes)
+}
+
+/// Pairwise distances between `nodes` in `graph`, self-pairs excluded.
+fn pairwise_distances(graph: &Graph, nodes: &[usize], node_count: usize) -> Dists {
+    let mut dist = vec![UNREACHABLE; node_count];
     let mut queue = BinaryHeap::new();
-    let mut raw = vec![vec![UNREACHABLE; candidates.len()]; candidates.len()];
-    for (a, &src) in candidate_nodes.iter().enumerate() {
+    let mut raw = vec![vec![UNREACHABLE; nodes.len()]; nodes.len()];
+
+    for (a, &src) in nodes.iter().enumerate() {
         graph.dijkstra(src, &mut dist, &mut queue);
-        for (b, &dst) in candidate_nodes.iter().enumerate() {
+        for (b, &dst) in nodes.iter().enumerate() {
             if a != b {
                 raw[a][b] = dist[dst];
             }
         }
     }
 
+    raw
+}
+
+/// Compresses a room deployed one level deeper, given its already-compressed
+/// recursive grid of children, into a boundary representation.
+fn compress_recursive(room: &Grid<char>, prev_table: &HashMap<char, Boundary>) -> Boundary {
+    let rows = room.height;
+    let cols = room.width;
+
+    let children = resolve_children(room, prev_table);
+    let child_width = children[0].width;
+
+    let (offset, total) = node_offsets(&children);
+    let graph = build_graph(rows, cols, &children, &offset, total);
+    let (candidates, nodes) = exterior_candidates(rows, cols, &children, &offset, child_width);
+    let raw = pairwise_distances(&graph, &nodes, total);
     let (points, dists) = prune(&candidates, &raw);
 
     Boundary {
@@ -358,7 +358,7 @@ fn compress_recursive(room: &Grid<char>, prev_table: &HashMap<char, Boundary>) -
 
 /// Minimum left-to-right distance in a Boundary.
 fn min_left_right(boundary: &Boundary) -> Option<usize> {
-    let local = |side: Side| {
+    let local_ids_on = |side: Side| {
         boundary
             .points
             .iter()
@@ -367,8 +367,8 @@ fn min_left_right(boundary: &Boundary) -> Option<usize> {
             .map(|(i, _)| i)
     };
 
-    local(Side::Left)
-        .flat_map(|i| local(Side::Right).map(move |j| boundary.dists[i][j]))
+    local_ids_on(Side::Left)
+        .flat_map(|i| local_ids_on(Side::Right).map(move |j| boundary.dists[i][j]))
         .filter(|&d| d != UNREACHABLE)
         .min()
 }

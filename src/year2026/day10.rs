@@ -5,8 +5,9 @@
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::{Context, Result};
+use rustc_hash::FxHashMap;
 use std::cmp::{Ordering, Reverse};
-use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::collections::{BinaryHeap, VecDeque};
 use std::rc::Rc;
 use std::str::FromStr;
 
@@ -27,20 +28,15 @@ fn parse_input(input: &str) -> Result<Input> {
 }
 
 /// Product of each grid's total shortest-path distance from every start
-/// to every shelter.
+/// to its shelter.
 fn part1(input: &Input) -> usize {
     input
         .iter()
         .map(|grid| {
             let shelters: Vec<Point> = grid.all_positions(|&c| c == 'S').collect();
+            let dist = dist_to_nearest_shelter(grid, &shelters);
             grid.all_positions(|&c| c == '@')
-                .map(|start_point| {
-                    let dist = grid.bfs(start_point, |_, &c| c != '#');
-                    shelters
-                        .iter()
-                        .map(|shelter| dist.get(shelter).copied().unwrap_or(0))
-                        .sum::<usize>()
-                })
+                .map(|start| dist[start])
                 .sum::<usize>()
         })
         .product()
@@ -55,7 +51,10 @@ struct State {
 
 impl Ord for State {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.f_score.cmp(&other.f_score)
+        self.f_score
+            .cmp(&other.f_score)
+            .then_with(|| self.g_score.cmp(&other.g_score))
+            .then_with(|| self.positions.cmp(&other.positions))
     }
 }
 
@@ -71,17 +70,20 @@ fn part2(input: &Input) -> usize {
     input.iter().map(a_star).product()
 }
 
+/// Shortest number of broadcast instructions needed to move every robot
+/// onto a shelter, found via A* search over the joint positions of all
+/// robots.
 fn a_star(grid: &Grid<char>) -> usize {
     let shelters = grid.all_positions(|&c| c == 'S').collect::<Rc<[Point]>>();
     let dist_to_nearest_shelter = dist_to_nearest_shelter(grid, &shelters);
 
-    let starts = grid.all_positions(|&c| c == '@').collect::<Vec<_>>();
+    let starts: Rc<[Point]> = grid.all_positions(|&c| c == '@').collect();
     let mut open_set: BinaryHeap<Reverse<State>> = BinaryHeap::new();
-    let mut g_score: HashMap<Rc<[Point]>, usize> = HashMap::new();
+    let mut g_score: FxHashMap<Rc<[Point]>, usize> = FxHashMap::default();
 
-    g_score.insert(Rc::from(starts.clone()), 0);
+    g_score.insert(starts.clone(), 0);
     open_set.push(Reverse(State {
-        positions: Rc::from(starts.clone()),
+        positions: starts.clone(),
         f_score: heuristic(&dist_to_nearest_shelter, &starts),
         g_score: 0,
     }));
@@ -102,7 +104,7 @@ fn a_star(grid: &Grid<char>) -> usize {
                 .iter()
                 .map(|&p| {
                     let next_pos = p + dir;
-                    if grid[next_pos] == '#' {
+                    if !grid.in_bounds(next_pos) || grid[next_pos] == '#' {
                         return p;
                     }
                     next_pos
@@ -124,8 +126,8 @@ fn a_star(grid: &Grid<char>) -> usize {
     0
 }
 
-// Distance from every cell to its nearest shelter, computed in a single BFS
-// seeded from all shelters at once rather than one BFS per shelter.
+/// Distance from every cell to its nearest shelter, computed in a single BFS
+/// seeded from all shelters at once rather than one BFS per shelter.
 fn dist_to_nearest_shelter(grid: &Grid<char>, shelters: &[Point]) -> Grid<usize> {
     let mut dist = Grid::new(usize::MAX, grid.width, grid.height);
     let mut queue = VecDeque::new();
@@ -148,8 +150,8 @@ fn dist_to_nearest_shelter(grid: &Grid<char>, shelters: &[Point]) -> Grid<usize>
     dist
 }
 
-// Heuristic function to estimate the cost from current positions to shelters
-// As all robots are moving towards shelters, the heuristic is the maximum distance to a robots closest shelter
+/// Admissible A* heuristic: the slowest robot's distance to its nearest
+/// shelter, since the group isn't done until every robot has arrived.
 fn heuristic(dist_to_nearest_shelter: &Grid<usize>, positions: &[Point]) -> usize {
     positions
         .iter()

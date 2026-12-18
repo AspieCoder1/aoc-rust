@@ -247,10 +247,10 @@ fn build_graph(rows: usize, cols: usize, children: &[&Boundary], offset: &[usize
         for c in 0..cols {
             let cell = children[r * cols + c];
 
-            for a in 0..cell.points.len() {
-                for b in (a + 1)..cell.points.len() {
-                    if cell.dists[a][b] != UNREACHABLE {
-                        graph.add_edge(node_id(r, c, a), node_id(r, c, b), cell.dists[a][b]);
+            for (a, row) in cell.dists.iter().enumerate() {
+                for (b, &dist) in row.iter().enumerate().skip(a + 1) {
+                    if dist != UNREACHABLE {
+                        graph.add_edge(node_id(r, c, a), node_id(r, c, b), dist);
                     }
                 }
             }

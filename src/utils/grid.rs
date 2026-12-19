@@ -58,7 +58,7 @@ impl<T> Grid<T> {
     }
 
     #[inline]
-    fn to_idx(&self, p: Point) -> usize {
+    pub fn to_idx(&self, p: Point) -> usize {
         (p.y as usize * self.width) + p.x as usize
     }
 

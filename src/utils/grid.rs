@@ -5,7 +5,8 @@
 //! coordinate-based operations.
 
 use crate::utils::point::Point;
-use std::collections::{HashMap, VecDeque};
+use rustc_hash::FxHashMap;
+use std::collections::VecDeque;
 use std::fmt::{self, Debug, Display};
 use std::ops::{Index, IndexMut};
 use std::str::FromStr;
@@ -101,11 +102,11 @@ impl<T> Grid<T> {
     /// Breadth-first search from `start` over cardinal neighbors, returning
     /// the shortest distance (in steps) to every reachable cell for which
     /// `passable` returns `true`.
-    pub fn bfs<F>(&self, start: Point, passable: F) -> HashMap<Point, usize>
+    pub fn bfs<F>(&self, start: Point, passable: F) -> FxHashMap<Point, usize>
     where
         F: Fn(Point, &T) -> bool,
     {
-        let mut dist = HashMap::new();
+        let mut dist = FxHashMap::default();
         dist.insert(start, 0);
         let mut queue = VecDeque::from([start]);
 

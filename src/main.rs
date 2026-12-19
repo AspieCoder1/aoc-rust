@@ -1,5 +1,5 @@
 use clap::Parser;
-use colored::Colorize;
+use colored::{ColoredString, Colorize};
 use indicatif::{ProgressBar, ProgressStyle};
 use std::fs;
 use std::path::Path;
@@ -82,7 +82,7 @@ fn main() {
     println!("\n{}", "📊 FINAL STATS".bold().magenta());
     println!("{}", "─".repeat(20).magenta());
     println!("⭐ Stars:    {}", total_stars.to_string().yellow().bold());
-    println!("🕓 Time:     {}", format_duration(total_duration));
+    println!("🕓 Time:     {}", format_duration(total_duration).bold());
     println!("{}\n", "─".repeat(20).magenta());
 }
 
@@ -115,22 +115,12 @@ fn run_solution(sol: &Solution, pb: &ProgressBar) -> (u32, Duration) {
         }
     };
 
-    // 4. Color-coded timing (Heatmap style)
-    let millis = elapsed.as_millis();
-    let time_color = if millis < 100 {
-        millis.to_string().green()
-    } else if millis < 1000 {
-        millis.to_string().yellow()
-    } else {
-        millis.to_string().red()
-    };
-
     pb.println(format!(
-        "  {} Day {:02} {} {} ms\n    {} {}\n    {} {}",
+        "  {} Day {:02} {} {}\n    {} {}\n    {} {}",
         "✨".blue(),
         sol.day,
         "─".dimmed(),
-        time_color,
+        format_duration(elapsed),
         "▪ Part 1:".dimmed(),
         p1.white().bold(),
         "▪ Part 2:".dimmed(),
@@ -140,10 +130,15 @@ fn run_solution(sol: &Solution, pb: &ProgressBar) -> (u32, Duration) {
     (2, elapsed)
 }
 
-fn format_duration(d: Duration) -> String {
-    if d.as_secs() > 0 {
-        format!("{:.2}s", d.as_secs_f32()).red().bold().to_string()
+/// Formats a duration in a suitable unit, colour-coded by how slow it is
+/// (heatmap style).
+fn format_duration(d: Duration) -> ColoredString {
+    let text = format!("{d:.1?}");
+    if d < Duration::from_millis(100) {
+        text.green()
+    } else if d < Duration::from_secs(1) {
+        text.yellow()
     } else {
-        format!("{}ms", d.as_millis()).cyan().bold().to_string()
+        text.red()
     }
 }

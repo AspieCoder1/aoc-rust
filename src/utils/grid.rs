@@ -5,7 +5,6 @@
 //! coordinate-based operations.
 
 use crate::utils::point::Point;
-use rustc_hash::FxHashMap;
 use std::collections::VecDeque;
 use std::fmt::{self, Debug, Display};
 use std::ops::{Index, IndexMut};
@@ -58,6 +57,12 @@ impl<T> Grid<T> {
         p.x >= 0 && p.x < self.width as i32 && p.y >= 0 && p.y < self.height as i32
     }
 
+    /// Returns the value at `p`, or `None` if it is out of bounds.
+    #[inline]
+    pub fn get(&self, p: Point) -> Option<&T> {
+        self.in_bounds(p).then(|| &self[p])
+    }
+
     #[inline]
     pub fn to_idx(&self, p: Point) -> usize {
         (p.y as usize * self.width) + p.x as usize
@@ -99,23 +104,24 @@ impl<T> Grid<T> {
             .filter(move |&pos| self.in_bounds(pos))
     }
 
-    /// Breadth-first search from `start` over cardinal neighbors, returning
-    /// the shortest distance (in steps) to every reachable cell for which
-    /// `passable` returns `true`.
-    pub fn bfs<F>(&self, start: Point, passable: F) -> FxHashMap<Point, usize>
+    /// Breadth-first search from `start` over cardinal neighbors, returning a
+    /// grid of the shortest distance (in steps) to every reachable cell for
+    /// which `passable` returns `true`. All other cells are `None`.
+    ///
+    /// `start` must be in bounds.
+    pub fn bfs<F>(&self, start: Point, passable: F) -> Grid<Option<usize>>
     where
         F: Fn(Point, &T) -> bool,
     {
-        let mut dist = FxHashMap::default();
-        dist.insert(start, 0);
-        let mut queue = VecDeque::from([start]);
+        let mut dist = Grid::new(None, self.width, self.height);
+        dist[start] = Some(0);
+        let mut queue = VecDeque::from([(start, 0)]);
 
-        while let Some(pos) = queue.pop_front() {
-            let d = dist[&pos];
+        while let Some((pos, d)) = queue.pop_front() {
             for next in self.cardinal_neighbors(pos) {
-                if !dist.contains_key(&next) && passable(next, &self[next]) {
-                    dist.insert(next, d + 1);
-                    queue.push_back(next);
+                if dist[next].is_none() && passable(next, &self[next]) {
+                    dist[next] = Some(d + 1);
+                    queue.push_back((next, d + 1));
                 }
             }
         }
@@ -309,6 +315,16 @@ mod tests {
     }
 
     #[test]
+    fn test_get() {
+        let g = rect_grid();
+        assert_eq!(g.get(Point::new(3, 1)), Some(&'h'));
+        // Past the right-hand edge must not wrap onto the next row.
+        assert_eq!(g.get(Point::new(4, 0)), None);
+        assert_eq!(g.get(Point::new(-1, 1)), None);
+        assert_eq!(g.get(Point::new(0, 2)), None);
+    }
+
+    #[test]
     fn test_neighbor_bounds_logic() {
         let g = rect_grid();
         // Top-right corner (3,0)
@@ -379,14 +395,14 @@ mod tests {
         let dist = g.bfs(Point::new(0, 0), |_, &c| c != '#');
 
         // Walls are never reached
-        assert!(!dist.contains_key(&Point::new(1, 1)));
-        assert!(!dist.contains_key(&Point::new(2, 1)));
+        assert_eq!(dist[Point::new(1, 1)], None);
+        assert_eq!(dist[Point::new(2, 1)], None);
 
         // Shortest path around the wall
-        assert_eq!(dist[&Point::new(0, 0)], 0);
-        assert_eq!(dist[&Point::new(3, 0)], 3);
-        assert_eq!(dist[&Point::new(0, 2)], 2);
-        assert_eq!(dist[&Point::new(3, 2)], 5);
+        assert_eq!(dist[Point::new(0, 0)], Some(0));
+        assert_eq!(dist[Point::new(3, 0)], Some(3));
+        assert_eq!(dist[Point::new(0, 2)], Some(2));
+        assert_eq!(dist[Point::new(3, 2)], Some(5));
     }
 
     #[test]
@@ -395,8 +411,8 @@ mod tests {
         let dist = g.bfs(Point::new(1, 1), |_, &c| c != '#');
 
         // Surrounded on all sides, so only the start itself is reachable
-        assert_eq!(dist.len(), 1);
-        assert_eq!(dist[&Point::new(1, 1)], 0);
+        assert_eq!(dist.all_positions(Option::is_some).count(), 1);
+        assert_eq!(dist[Point::new(1, 1)], Some(0));
     }
 
     #[test]

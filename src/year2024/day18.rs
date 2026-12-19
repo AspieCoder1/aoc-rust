@@ -59,7 +59,7 @@ fn build_grid(points: &[Point], size: usize, bytes: usize) -> Result<Grid<bool>>
 fn shortest_path(grid: &Grid<bool>) -> Option<usize> {
     let exit = Point::new(grid.width as i32 - 1, grid.height as i32 - 1);
     let dists = grid.bfs(Point::new(0, 0), |_, &corrupted| !corrupted);
-    dists.get(&exit).copied()
+    dists[exit]
 }
 
 /// Returns the first byte to cut the exit off from the start, or `None` if the

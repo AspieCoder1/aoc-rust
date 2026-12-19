@@ -153,7 +153,7 @@ fn compress_mundane(room: &Grid<char>) -> Result<Boundary> {
 
         for (j, &to) in openings.iter().enumerate() {
             if i != j
-                && let Some(&d) = dist.get(&to)
+                && let Some(d) = dist[to]
             {
                 raw[i][j] = d;
             }
@@ -643,7 +643,7 @@ Room \"2\":
             .into_iter()
             .filter_map(|start| {
                 let dist = grid.bfs(start, |_, &c| c == '.');
-                ends.iter().filter_map(|e| dist.get(e)).min().copied()
+                ends.iter().filter_map(|&e| dist[e]).min()
             })
             .min()
             .ok_or_else(|| anyhow!("no path between leftmost and rightmost columns"))

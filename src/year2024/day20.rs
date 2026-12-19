@@ -6,7 +6,6 @@ use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::{Context, Result};
 use rayon::prelude::*;
-use rustc_hash::FxHashMap;
 use std::str::FromStr;
 
 /// Longest cheat allowed in part 1, in picoseconds.
@@ -26,8 +25,9 @@ pub fn main(input: &str) -> Result<(usize, usize)> {
     ))
 }
 
-/// Returns the distance from the start to every cell of the track.
-fn track_distances(grid: &Grid<char>) -> Result<FxHashMap<Point, usize>> {
+/// Returns the distance from the start to every cell of the track. Walls are
+/// `None`.
+fn track_distances(grid: &Grid<char>) -> Result<Grid<Option<usize>>> {
     let start = grid
         .find_pos(|&cell| cell == 'S')
         .context("No starting position")?;
@@ -40,10 +40,15 @@ fn track_distances(grid: &Grid<char>) -> Result<FxHashMap<Point, usize>> {
 ///
 /// Each starting cell is independent of the others, so they are checked in
 /// parallel.
-fn count_cheats(dists: &FxHashMap<Point, usize>, max_cheat: i32, min_saving: usize) -> usize {
-    dists
+fn count_cheats(dists: &Grid<Option<usize>>, max_cheat: i32, min_saving: usize) -> usize {
+    let track: Vec<_> = dists
+        .all_positions(Option::is_some)
+        .filter_map(|pos| Some((pos, dists[pos]?)))
+        .collect();
+
+    track
         .par_iter()
-        .map(|(&from, &dist)| count_cheats_from(dists, from, dist + min_saving, max_cheat))
+        .map(|&(from, dist)| count_cheats_from(dists, from, dist + min_saving, max_cheat))
         .sum()
 }
 
@@ -53,7 +58,7 @@ fn count_cheats(dists: &FxHashMap<Point, usize>, max_cheat: i32, min_saving: usi
 /// A cheat ignores walls, so it costs the Manhattan distance between its ends.
 /// The cells in reach therefore form a diamond around `from`.
 fn count_cheats_from(
-    dists: &FxHashMap<Point, usize>,
+    dists: &Grid<Option<usize>>,
     from: Point,
     min_dist: usize,
     max_cheat: i32,
@@ -66,7 +71,9 @@ fn count_cheats_from(
             let to = from + Point::new(dx, dy);
             let cost = (dx.abs() + dy.abs()) as usize;
 
-            if dists.get(&to).is_some_and(|&end| end >= min_dist + cost) {
+            let end = dists.get(to).copied().flatten();
+
+            if end.is_some_and(|end| end >= min_dist + cost) {
                 count += 1;
             }
         }

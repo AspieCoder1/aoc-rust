@@ -20,9 +20,10 @@ struct Args {
 
 /// Width of the results table's time column, enough for e.g. `1234.5ms`.
 const TIME_WIDTH: usize = 9;
-/// Width of the Part 1 column. Longer answers push the rest of their own line
-/// over rather than being cut off.
-const ANSWER_WIDTH: usize = 16;
+/// Width of the Part 1 column: enough for every answer so far, the longest
+/// being 2024 day 17's 17-character output. A longer answer pushes the rest
+/// of its own line over rather than being cut off.
+const ANSWER_WIDTH: usize = 18;
 /// Width of the final summary block. Its widest lines are the slowest days,
 /// `    YYYY Day DD  ` (17 columns) followed by a time column.
 const SUMMARY_WIDTH: usize = 17 + TIME_WIDTH;

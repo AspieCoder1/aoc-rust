@@ -5,8 +5,10 @@
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::{Result, anyhow};
+use rayon::prelude::*;
+use rustc_hash::FxHashMap;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::BinaryHeap;
 
 /// A room's definitions: a grid of other room names to deploy recursively,
 /// and a grid of walls/floor to deploy mundanely.
@@ -15,7 +17,7 @@ struct Room {
     mundane: Grid<char>,
 }
 
-type Input = HashMap<char, Room>;
+type Input = FxHashMap<char, Room>;
 
 pub fn main(input: &str) -> Result<(usize, usize)> {
     let input = parse_input(input)?;
@@ -24,7 +26,7 @@ pub fn main(input: &str) -> Result<(usize, usize)> {
 }
 
 fn parse_input(input: &str) -> Result<Input> {
-    let mut rooms = HashMap::new();
+    let mut rooms = FxHashMap::default();
     let mut current: Option<(char, Vec<&str>)> = None;
 
     for line in input.lines() {
@@ -186,16 +188,18 @@ impl Graph {
         self.adj[v].push((u, w));
     }
 
-    /// Runs Dijkstra's algorithm from `src`, filling `dist` (sized to this
-    /// graph's node count) with each node's distance, or `UNREACHABLE` if
-    /// unreached. `dist` and `queue` are caller-owned scratch space, reused
-    /// across calls to avoid repeated allocation.
-    fn dijkstra(&self, src: usize, dist: &mut [usize], queue: &mut BinaryHeap<Reverse<(usize, usize)>>) {
+    /// Runs Dijkstra's algorithm from every node in `sources` at once,
+    /// filling `dist` (sized to this graph's node count) with each node's
+    /// distance to its nearest source, or `UNREACHABLE` if unreached. `dist`
+    /// and `queue` are caller-owned scratch space, reused across calls to
+    /// avoid repeated allocation.
+    fn dijkstra(&self, sources: &[usize], dist: &mut [usize], queue: &mut BinaryHeap<Reverse<(usize, usize)>>) {
         dist.fill(UNREACHABLE);
-        dist[src] = 0;
-
         queue.clear();
-        queue.push(Reverse((0, src)));
+        for &src in sources {
+            dist[src] = 0;
+            queue.push(Reverse((0, src)));
+        }
 
         while let Some(Reverse((d, v))) = queue.pop() {
             if d > dist[v] {
@@ -214,7 +218,7 @@ impl Graph {
 
 /// Resolves every cell of a room's recursive grid to its already-compressed
 /// child Boundary, in row-major order.
-fn resolve_children<'a>(room: &Grid<char>, table: &'a HashMap<char, Boundary>) -> Vec<&'a Boundary> {
+fn resolve_children<'a>(room: &Grid<char>, table: &'a FxHashMap<char, Boundary>) -> Vec<&'a Boundary> {
     let mut children = Vec::with_capacity(room.width * room.height);
     for r in 0..room.height {
         for c in 0..room.width {
@@ -323,7 +327,7 @@ fn pairwise_distances(graph: &Graph, nodes: &[usize], node_count: usize) -> Dist
     let mut raw = vec![vec![UNREACHABLE; nodes.len()]; nodes.len()];
 
     for (a, &src) in nodes.iter().enumerate() {
-        graph.dijkstra(src, &mut dist, &mut queue);
+        graph.dijkstra(&[src], &mut dist, &mut queue);
         for (b, &dst) in nodes.iter().enumerate() {
             if a != b {
                 raw[a][b] = dist[dst];
@@ -336,27 +340,80 @@ fn pairwise_distances(graph: &Graph, nodes: &[usize], node_count: usize) -> Dist
 
 /// Compresses a room deployed one level deeper, given its already-compressed
 /// recursive grid of children, into a boundary representation.
-fn compress_recursive(room: &Grid<char>, prev_table: &HashMap<char, Boundary>) -> Boundary {
-    let rows = room.height;
-    let cols = room.width;
-
-    let children = resolve_children(room, prev_table);
-    let child_width = children[0].width;
-
-    let (offset, total) = node_offsets(&children);
-    let graph = build_graph(rows, cols, &children, &offset, total);
-    let (candidates, nodes) = exterior_candidates(rows, cols, &children, &offset, child_width);
-    let raw = pairwise_distances(&graph, &nodes, total);
-    let (points, dists) = prune(&candidates, &raw);
+fn compress_recursive(room: &Grid<char>, prev_table: &FxHashMap<char, Boundary>) -> Boundary {
+    let composite = Composite::new(room, prev_table);
+    let raw = pairwise_distances(&composite.graph, &composite.nodes, composite.node_count);
+    let (points, dists) = prune(&composite.candidates, &raw);
 
     Boundary {
-        width: cols * child_width,
+        width: composite.width,
         points,
         dists,
     }
 }
 
+/// A room deployed one level deeper, as a graph over its children's
+/// boundary points, plus which of those points lie on its own exterior.
+struct Composite {
+    graph: Graph,
+    node_count: usize,
+    /// Exterior points as (side, raw position) in this room's coordinates.
+    candidates: Points,
+    /// The graph node each of `candidates` maps to.
+    nodes: Vec<usize>,
+    width: usize,
+}
+
+impl Composite {
+    fn new(room: &Grid<char>, prev_table: &FxHashMap<char, Boundary>) -> Self {
+        let (rows, cols) = (room.height, room.width);
+        let children = resolve_children(room, prev_table);
+        let child_width = children[0].width;
+
+        let (offset, node_count) = node_offsets(&children);
+        let graph = build_graph(rows, cols, &children, &offset, node_count);
+        let (candidates, nodes) = exterior_candidates(rows, cols, &children, &offset, child_width);
+
+        Self {
+            graph,
+            node_count,
+            candidates,
+            nodes,
+            width: cols * child_width,
+        }
+    }
+
+    /// The graph nodes of this room's exterior points on `side`.
+    fn nodes_on(&self, side: Side) -> impl Iterator<Item = usize> {
+        self.candidates
+            .iter()
+            .zip(&self.nodes)
+            .filter(move |&(&(s, _), _)| s == side)
+            .map(|(_, &node)| node)
+    }
+}
+
+/// Shortest left-to-right path across `room` deployed one level deeper.
+///
+/// Gives the same answer as `min_left_right(&compress_recursive(..))`, but
+/// needs only one Dijkstra seeded from every left point, instead of one per
+/// exterior point.
+fn shortest_left_right(room: &Grid<char>, prev_table: &FxHashMap<char, Boundary>) -> Option<usize> {
+    let composite = Composite::new(room, prev_table);
+    let sources: Vec<usize> = composite.nodes_on(Side::Left).collect();
+
+    let mut dist = vec![UNREACHABLE; composite.node_count];
+    composite.graph.dijkstra(&sources, &mut dist, &mut BinaryHeap::new());
+
+    composite
+        .nodes_on(Side::Right)
+        .map(|node| dist[node])
+        .filter(|&d| d != UNREACHABLE)
+        .min()
+}
+
 /// Minimum left-to-right distance in a Boundary.
+#[cfg(test)]
 fn min_left_right(boundary: &Boundary) -> Option<usize> {
     let local_ids_on = |side: Side| {
         boundary
@@ -378,8 +435,10 @@ fn min_left_right(boundary: &Boundary) -> Option<usize> {
 const EXPANSIONS: usize = 9;
 
 fn part1(input: &Input) -> usize {
-    let mut table: HashMap<char, Boundary> = input
-        .iter()
+    // Every room at a level depends only on the level below, so each level's
+    // rooms are compressed in parallel.
+    let mut table: FxHashMap<char, Boundary> = input
+        .par_iter()
         .map(|(&name, room)| {
             (
                 name,
@@ -388,14 +447,17 @@ fn part1(input: &Input) -> usize {
         })
         .collect();
 
-    for _ in 0..EXPANSIONS {
+    // Any room can appear inside any other, so every level but the last needs
+    // all of them. The last level only needs the workshop's shortest path.
+    for _ in 1..EXPANSIONS {
         table = input
-            .iter()
+            .par_iter()
             .map(|(&name, room)| (name, compress_recursive(&room.recursive, &table)))
             .collect();
     }
 
-    min_left_right(&table[&'T']).expect("workshop has a path from left to right")
+    let workshop = &input.get(&'T').expect("input has a workshop room 'T'").recursive;
+    shortest_left_right(workshop, &table).expect("workshop has a path from left to right")
 }
 
 fn part2(_input: &Input) -> usize {
@@ -497,12 +559,13 @@ Room \"2\":
     fn test_compress_recursive_depth1() {
         let input = parse_input(EXAMPLE).unwrap();
 
-        let mut table = HashMap::new();
+        let mut table = FxHashMap::default();
         for (&name, room) in &input {
             table.insert(name, compress_mundane(&room.mundane).unwrap());
         }
 
         let boundary = compress_recursive(&input[&'T'].recursive, &table);
+        assert_eq!(shortest_left_right(&input[&'T'].recursive, &table), Some(40));
 
         assert_eq!(min_left_right(&boundary), Some(40));
     }
@@ -516,17 +579,21 @@ Room \"2\":
 
         // compressed: build depth-0, then depth-1, then compress 'T' one
         // more level to depth 2, and compare.
-        let mut depth0 = HashMap::new();
+        let mut depth0 = FxHashMap::default();
         for (&name, room) in &input {
             depth0.insert(name, compress_mundane(&room.mundane).unwrap());
         }
 
-        let mut depth1 = HashMap::new();
+        let mut depth1 = FxHashMap::default();
         for (&name, room) in &input {
             depth1.insert(name, compress_recursive(&room.recursive, &depth0));
         }
 
         let boundary = compress_recursive(&input[&'T'].recursive, &depth1);
+        assert_eq!(
+            shortest_left_right(&input[&'T'].recursive, &depth1),
+            Some(expected)
+        );
 
         assert_eq!(min_left_right(&boundary), Some(expected));
     }

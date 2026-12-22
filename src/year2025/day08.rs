@@ -4,6 +4,7 @@
 
 use crate::utils::disjointset::DisjointSet;
 use anyhow::{Context, Error, Result};
+use std::collections::BinaryHeap;
 use std::str::FromStr;
 
 pub fn main(input: &str) -> Result<(usize, usize)> {
@@ -20,9 +21,8 @@ pub fn part1(input: &Input) -> usize {
     let mut ds = DisjointSet::new(n);
 
     // Construct DSU from the top N closest pairs
-    let nearest_neighbours = get_closest_pairs(&input.points);
-    for (i, j) in nearest_neighbours.into_iter().take(input.num_pairs) {
-        ds.union(i as usize, j as usize);
+    for (i, j) in closest_pairs(&input.points, input.num_pairs) {
+        ds.union(i, j);
     }
 
     // To find the top 3 largest sets:
@@ -39,44 +39,73 @@ pub fn part1(input: &Input) -> usize {
     root_sizes.iter().take(3).product()
 }
 
-/// Runs Kruskal's algorithm (union-find over edges sorted by weight, cheapest
-/// first) to build a minimum spanning tree over all points, and returns a
-/// value derived from the last edge that merges the forest into one tree -
-/// i.e. the point pair that finally connects everything together.
+/// Multiplies the `x` coordinates of the pair whose connection finally joins
+/// every point into one circuit.
+///
+/// Connecting pairs closest first until everything is joined is Kruskal's
+/// algorithm, and the last pair it connects is the largest edge of the
+/// minimum spanning tree. Any MST algorithm finds the same tree, so this uses
+/// dense Prim's algorithm, which needs no sorted list of all ~n²/2 pairs.
 pub fn part2(input: &Input) -> usize {
-    let n = input.points.len();
-    let mut ds = DisjointSet::new(n);
-    let mut last_edge = (0, 0);
+    let (a, b) = largest_mst_edge(&input.points);
+    input.points[a].x * input.points[b].x
+}
 
-    for (u, v) in get_closest_pairs(&input.points) {
-        let u = u as usize;
-        let v = v as usize;
-        if ds.union(u, v) {
-            last_edge = (u, v);
-            // If we've reduced the forest to a single tree, we're done
-            if ds.num_sets == 1 {
-                break;
+/// The largest edge of the minimum spanning tree over `points`, found with
+/// Prim's algorithm in O(n²) time: grow the tree from point 0, each step
+/// adding the outside point closest to it.
+fn largest_mst_edge(points: &[Point]) -> (usize, usize) {
+    // Points not yet in the tree, each with its closest distance to the tree
+    // and the tree point that distance is to.
+    let mut outside: Vec<(usize, usize, usize)> = (1..points.len())
+        .map(|i| (i, points[0].euclidean_distance(points[i]), 0))
+        .collect();
+    let mut largest = (0, (0, 0));
+
+    while !outside.is_empty() {
+        let (nearest, _) = outside
+            .iter()
+            .enumerate()
+            .min_by_key(|&(_, &(_, dist, _))| dist)
+            .expect("outside is not empty");
+        let (added, dist, from) = outside.swap_remove(nearest);
+        if dist >= largest.0 {
+            largest = (dist, (from, added));
+        }
+
+        for (point, best_dist, best_from) in &mut outside {
+            let dist = points[added].euclidean_distance(points[*point]);
+            if dist < *best_dist {
+                *best_dist = dist;
+                *best_from = added;
             }
         }
     }
 
-    input.points[last_edge.0].x * input.points[last_edge.1].x
+    largest.1
 }
 
-type NearestNeighbour = (u16, u16);
-
-fn get_closest_pairs(points: &[Point]) -> Vec<NearestNeighbour> {
-    let mut distances: Vec<(usize, u16, u16)> = Vec::new();
+/// The `count` closest pairs of points, in no particular order (the order
+/// they're connected in doesn't change which circuits form).
+///
+/// Keeps a max-heap of the closest pairs seen so far instead of storing and
+/// sorting all ~n²/2 of them: once it's full, almost every pair is rejected
+/// by one comparison with the farthest pair kept.
+fn closest_pairs(points: &[Point], count: usize) -> Vec<(usize, usize)> {
+    let mut closest: BinaryHeap<(usize, usize, usize)> = BinaryHeap::with_capacity(count + 1);
     for (i, p1) in points.iter().enumerate() {
         for (j, p2) in points.iter().enumerate().skip(i + 1) {
-            let distance = p1.euclidean_distance(*p2);
-            distances.push((distance, i as u16, j as u16));
+            let dist = p1.euclidean_distance(*p2);
+            if closest.len() < count {
+                closest.push((dist, i, j));
+            } else if closest.peek().is_some_and(|&(farthest, _, _)| dist < farthest) {
+                closest.pop();
+                closest.push((dist, i, j));
+            }
         }
     }
-    // Sort by distance ascending
-    distances.sort_unstable_by_key(|(dist, _, _)| *dist);
 
-    distances.into_iter().map(|(_, i, j)| (i, j)).collect()
+    closest.into_iter().map(|(_, i, j)| (i, j)).collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

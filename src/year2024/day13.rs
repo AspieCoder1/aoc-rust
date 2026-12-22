@@ -2,13 +2,16 @@
 //!
 //! Link: <https://adventofcode.com/2024/day/13>
 
-use crate::utils::simplex::{LPBuilder, LPOps, branch_and_bound};
-use anyhow::{Error, Result};
-use regex::Regex;
+use anyhow::{Error, Result, bail};
 use std::str::FromStr;
 
-pub fn main(input_data: &str) -> Result<(i64, i64)> {
-    let input = parse_input(input_data)?;
+/// Part 2's prizes are this much further away on both axes.
+const PRIZE_OFFSET: i64 = 10_000_000_000_000;
+/// Part 1's limit on presses of each button.
+const MAX_PRESSES: i64 = 100;
+
+pub fn main(input: &str) -> Result<(i64, i64)> {
+    let input = parse_input(input)?;
     Ok((part1(&input), part2(&input)))
 }
 
@@ -16,18 +19,31 @@ fn parse_input(input: &str) -> Result<Vec<ClawMachine>> {
     input.split("\n\n").map(ClawMachine::from_str).collect()
 }
 
+/// Tokens needed to win every winnable prize, pressing each button at most
+/// 100 times.
 fn part1(input: &[ClawMachine]) -> i64 {
     input
         .iter()
-        .filter_map(|claw_machine| branch_and_bound(&claw_machine.to_part1_lp()))
+        .filter_map(|machine| machine.presses(machine.prize))
+        .filter(|&(a, b)| a <= MAX_PRESSES && b <= MAX_PRESSES)
+        .map(cost)
         .sum()
 }
 
+/// Tokens needed to win every winnable prize, with the prizes moved
+/// `PRIZE_OFFSET` further away and no press limit.
 fn part2(input: &[ClawMachine]) -> i64 {
     input
         .iter()
-        .filter_map(|claw_machine| branch_and_bound(&claw_machine.to_part2_lp()))
+        .filter_map(|machine| machine.presses(machine.prize.map(|p| p + PRIZE_OFFSET)))
+        .map(cost)
         .sum()
+}
+
+/// Token cost of pressing A `a` times (3 tokens each) and B `b` times (1
+/// token each).
+fn cost((a, b): (i64, i64)) -> i64 {
+    3 * a + b
 }
 
 #[derive(Debug)]
@@ -38,44 +54,32 @@ struct ClawMachine {
 }
 
 impl ClawMachine {
-    fn to_part1_lp(&self) -> LPBuilder {
-        let mut builder = LPBuilder::new();
+    /// The presses `(a, b)` of buttons A and B that land exactly on `prize`,
+    /// if a whole, non-negative solution exists.
+    ///
+    /// `a * A + b * B = prize` is two equations in two unknowns, so there's
+    /// at most one solution, given by Cramer's rule. That makes "fewest
+    /// tokens" automatic: there's nothing to choose between.
+    fn presses(&self, prize: [i64; 2]) -> Option<(i64, i64)> {
+        let [ax, ay] = self.button_a;
+        let [bx, by] = self.button_b;
+        let [px, py] = prize;
 
-        builder.add_constraint(
-            vec![self.button_a[0], self.button_b[0]],
-            LPOps::Eq,
-            self.prize[0],
-        );
-        builder.add_constraint(
-            vec![self.button_a[1], self.button_b[1]],
-            LPOps::Eq,
-            self.prize[1],
-        );
-        builder.add_constraint(vec![1, 0], LPOps::Lte, 100);
-        builder.add_constraint(vec![0, 1], LPOps::Lte, 100);
-        // Minimise token cost: pressing button A costs 3 tokens, button B costs 1.
-        builder.add_objective(vec![3, 1]);
-        builder
-    }
+        let det = ax * by - ay * bx;
+        // Parallel buttons would allow many (or no) solutions; AoC inputs
+        // never have them, so such a machine is treated as unwinnable.
+        if det == 0 {
+            return None;
+        }
 
-    fn to_part2_lp(&self) -> LPBuilder {
-        let mut builder = LPBuilder::new();
+        let a_numerator = px * by - py * bx;
+        let b_numerator = ax * py - ay * px;
+        if a_numerator % det != 0 || b_numerator % det != 0 {
+            return None;
+        }
 
-        builder.add_constraint(
-            vec![self.button_a[0], self.button_b[0]],
-            LPOps::Eq,
-            self.prize[0] + 10000000000000,
-        );
-        builder.add_constraint(
-            vec![self.button_a[1], self.button_b[1]],
-            LPOps::Eq,
-            self.prize[1] + 10000000000000,
-        );
-        builder.add_constraint(vec![1, 0], LPOps::Gte, 100);
-        builder.add_constraint(vec![0, 1], LPOps::Gte, 100);
-        // Minimise token cost: pressing button A costs 3 tokens, button B costs 1.
-        builder.add_objective(vec![3, 1]);
-        builder
+        let (a, b) = (a_numerator / det, b_numerator / det);
+        (a >= 0 && b >= 0).then_some((a, b))
     }
 }
 
@@ -83,21 +87,20 @@ impl FromStr for ClawMachine {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let digit_regex = Regex::new(r"\d+")?;
-
-        let nums: Vec<i64> = digit_regex
-            .find_iter(s)
-            .map(|m| m.as_str().parse())
+        let nums: Vec<i64> = s
+            .split(|c: char| !c.is_ascii_digit())
+            .filter(|token| !token.is_empty())
+            .map(str::parse)
             .collect::<Result<_, _>>()?;
 
-        if nums.len() < 6 {
-            return Err(Error::msg("Invalid input"));
-        }
+        let [ax, ay, bx, by, px, py] = nums[..] else {
+            bail!("Claw machine should have 6 numbers: {s:?}");
+        };
 
         Ok(Self {
-            button_a: [nums[0], nums[1]],
-            button_b: [nums[2], nums[3]],
-            prize: [nums[4], nums[5]],
+            button_a: [ax, ay],
+            button_b: [bx, by],
+            prize: [px, py],
         })
     }
 }
@@ -128,6 +131,21 @@ Prize: X=18641, Y=10279";
     fn test_parse_input() {
         let input = parse_input(EXAMPLE).unwrap();
         assert_eq!(input.len(), 4);
+    }
+
+    #[test]
+    fn test_presses() {
+        let input = parse_input(EXAMPLE).unwrap();
+
+        // From the puzzle: the first machine is won with 80 A and 40 B
+        // presses, and the second can't be won.
+        assert_eq!(input[0].presses(input[0].prize), Some((80, 40)));
+        assert_eq!(input[1].presses(input[1].prize), None);
+    }
+
+    #[test]
+    fn test_parse_input_rejects_missing_numbers() {
+        assert!(parse_input("Button A: X+94, Y+34\nButton B: X+22").is_err());
     }
 
     #[test]

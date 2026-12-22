@@ -2,11 +2,10 @@
 //!
 //! Link: <https://adventofcode.com/2026/day/9>
 
-use crate::utils::disjointset::MappingDisjointSet;
+use crate::utils::disjointset::DisjointSet;
 use crate::utils::grid::Grid;
-use crate::utils::point::Point;
 use anyhow::Result;
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::str::FromStr;
 
 pub fn main(input: &str) -> Result<(usize, usize)> {
@@ -15,12 +14,27 @@ pub fn main(input: &str) -> Result<(usize, usize)> {
     Ok((part1(&grid), part2(&grid)))
 }
 
-// `+ use<>` tells the compiler this iterator borrows nothing from `grid`
-// (it only copies out width/height), so callers can still mutate the grid
-// while iterating positions derived from it.
-fn positions(grid: &Grid<char>) -> impl Iterator<Item = Point> + use<> {
-    let (width, height) = (grid.width, grid.height);
-    (0..height).flat_map(move |y| (0..width).map(move |x| Point::new(x as i32, y as i32)))
+// Tiles are referred to by their index into `grid.g` (`y * width + x`)
+// rather than by `Point`, so per-tile state lives in flat vectors and the
+// disjoint-set needs no hashing.
+
+/// Per-direction knowledge for each still-undetermined `.` tile, indexed by
+/// tile: whether it's known to connect that way (`Some(true)`), known not
+/// to (`Some(false)`), or not yet known (`None`). Tiles that aren't pending
+/// (fixed shapes, obstructions, already-resolved tiles) are `None`.
+type Known = Vec<Option<[Option<bool>; 4]>>;
+
+/// The index of the tile next to `tile` in direction `DIRS[dir]`, or `None`
+/// at the edge of the board.
+fn neighbour(grid: &Grid<char>, tile: usize, dir: usize) -> Option<usize> {
+    let (x, y) = (tile % grid.width, tile / grid.width);
+    match dir {
+        0 => (y > 0).then(|| tile - grid.width),
+        1 => (y + 1 < grid.height).then(|| tile + grid.width),
+        2 => (x > 0).then(|| tile - 1),
+        3 => (x + 1 < grid.width).then(|| tile + 1),
+        _ => unreachable!("there are only four directions"),
+    }
 }
 
 /// `sum(base_cost(shape) * (1 + row + 1000*col))` over every tile with a
@@ -28,38 +42,43 @@ fn positions(grid: &Grid<char>) -> impl Iterator<Item = Point> + use<> {
 /// nothing. Used by both parts, which only differ in how much of the board
 /// they manage to resolve first.
 fn total_cost(grid: &Grid<char>) -> usize {
-    positions(grid)
-        .filter_map(|p| Some(base_cost(grid[p])? * (1 + p.y as usize + 1000 * p.x as usize)))
+    grid.g
+        .iter()
+        .enumerate()
+        .filter_map(|(tile, &c)| {
+            let (x, y) = (tile % grid.width, tile / grid.width);
+            Some(base_cost(c)? * (1 + y + 1000 * x))
+        })
         .sum()
 }
 
-const DIRS: [Point; 4] = [Point::UP, Point::DOWN, Point::LEFT, Point::RIGHT];
-// DIRS pairs up as (UP, DOWN) and (LEFT, RIGHT), so each direction's index
-// and its reverse's index always differ by exactly 1.
+/// Directions are numbered 0 to 3 as up, down, left, right. They pair up as
+/// (up, down) and (left, right), so `BACK[dir]` is the reverse of `dir`.
+const DIRS: [usize; 4] = [0, 1, 2, 3];
 const BACK: [usize; 4] = [1, 0, 3, 2];
 
 /// Builds the per-`.`-tile "known directions" map, closing off whichever
 /// directions point off the board, and seeds a queue with every
 /// originally-fixed tile.
-fn init_known(grid: &Grid<char>) -> (HashMap<Point, [Option<bool>; 4]>, VecDeque<Point>) {
-    let mut known = HashMap::new();
+fn init_known(grid: &Grid<char>) -> (Known, VecDeque<usize>) {
+    let mut known = vec![None; grid.g.len()];
     let mut queue = VecDeque::new();
 
-    for p in positions(grid) {
-        if grid[p] == '.' {
-            let mut entry = [None; 4];
-            for (i, &dir) in DIRS.iter().enumerate() {
-                if !grid.in_bounds(p + dir) {
-                    entry[i] = Some(false); // the edge of the board never connects
-                }
-            }
-            known.insert(p, entry);
+    for (tile, &c) in grid.g.iter().enumerate() {
+        if c == '.' {
+            // The edge of the board never connects.
+            known[tile] = Some(DIRS.map(|dir| neighbour(grid, tile, dir).is_none().then_some(false)));
         } else {
-            queue.push_back(p);
+            queue.push_back(tile);
         }
     }
 
     (known, queue)
+}
+
+/// Every still-undetermined tile.
+fn pending(known: &Known) -> Vec<usize> {
+    (0..known.len()).filter(|&tile| known[tile].is_some()).collect()
 }
 
 /// The four tiles a fixed shape connects to, in `DIRS` order. `#` connects
@@ -121,23 +140,22 @@ fn resolve(grid: &Grid<char>) -> Grid<char> {
 
     // A tile next to two board edges (e.g. a corner) can already be fully
     // determined before any fixed neighbour has had a chance to inform it.
-    for p in known.keys().copied().collect::<Vec<_>>() {
-        try_resolve(p, &mut grid, &mut known, &mut queue);
+    for tile in pending(&known) {
+        try_resolve(tile, &mut grid, &mut known, &mut queue);
     }
 
-    while let Some(p) = queue.pop_front() {
-        let conns = connections(grid[p]);
-        for (i, &dir) in DIRS.iter().enumerate() {
-            let neighbour = p + dir;
-            if !grid.in_bounds(neighbour) || grid[neighbour] != '.' {
+    while let Some(tile) = queue.pop_front() {
+        let conns = connections(grid.g[tile]);
+        for dir in DIRS {
+            let Some(next) = neighbour(&grid, tile, dir) else {
                 continue;
-            }
-
-            let back = BACK[i];
-            let entry = known.get_mut(&neighbour).expect("neighbour was just added");
-            if entry[back].is_none() {
-                entry[back] = Some(conns[i]);
-                try_resolve(neighbour, &mut grid, &mut known, &mut queue);
+            };
+            let Some(entry) = known[next].as_mut() else {
+                continue; // not an undetermined `.` tile
+            };
+            if entry[BACK[dir]].is_none() {
+                entry[BACK[dir]] = Some(conns[dir]);
+                try_resolve(next, &mut grid, &mut known, &mut queue);
             }
         }
     }
@@ -162,20 +180,15 @@ fn decide_fill(k: [Option<bool>; 4]) -> Option<bool> {
     }
 }
 
-fn try_resolve(
-    p: Point,
-    grid: &mut Grid<char>,
-    known: &mut HashMap<Point, [Option<bool>; 4]>,
-    queue: &mut VecDeque<Point>,
-) {
-    let k = known[&p];
+fn try_resolve(tile: usize, grid: &mut Grid<char>, known: &mut Known, queue: &mut VecDeque<usize>) {
+    let k = known[tile].expect("only pending tiles are resolved");
     let Some(fill) = decide_fill(k) else {
         return;
     };
 
-    grid[p] = shape_from_connections(k.map(|s| s.unwrap_or(fill)));
-    known.remove(&p);
-    queue.push_back(p);
+    grid.g[tile] = shape_from_connections(k.map(|s| s.unwrap_or(fill)));
+    known[tile] = None;
+    queue.push_back(tile);
 }
 
 fn part1(grid: &Grid<char>) -> usize {
@@ -210,50 +223,46 @@ fn part1(grid: &Grid<char>) -> usize {
 /// this repeats until a full sweep makes no further progress.
 fn complete_loop(grid: &Grid<char>) -> Grid<char> {
     let mut grid = grid.clone();
-    let total = positions(&grid).filter(|&p| grid[p] != '#').count();
+    let total = grid.g.iter().filter(|&&c| c != '#').count();
     let (mut known, mut queue) = init_known(&grid);
-    let mut dsu = MappingDisjointSet::new();
+    let mut dsu = DisjointSet::new(grid.g.len());
 
     // A tile next to two board edges (e.g. a corner) can already be fully
     // determined before any fixed neighbour has had a chance to inform it.
-    for p in known.keys().copied().collect::<Vec<_>>() {
-        if try_resolve_loop(p, &mut grid, &mut known, &mut dsu, total) {
-            queue.push_back(p);
+    for tile in pending(&known) {
+        if try_resolve_loop(tile, &mut grid, &mut known, &mut dsu, total) {
+            queue.push_back(tile);
         }
     }
 
     loop {
-        while let Some(p) = queue.pop_front() {
-            let conns = connections(grid[p]);
-            for (i, &dir) in DIRS.iter().enumerate() {
-                let neighbour = p + dir;
-                if !grid.in_bounds(neighbour) {
+        while let Some(tile) = queue.pop_front() {
+            let conns = connections(grid.g[tile]);
+            for dir in DIRS {
+                let Some(next) = neighbour(&grid, tile, dir) else {
                     continue;
+                };
+                if conns[dir] {
+                    dsu.union(tile, next);
                 }
-                if conns[i] {
-                    dsu.union(p, neighbour);
-                }
-                if grid[neighbour] != '.' {
-                    continue;
-                }
-
-                let entry = known.get_mut(&neighbour).expect("neighbour was just added");
-                if entry[BACK[i]].is_none() {
-                    entry[BACK[i]] = Some(conns[i]);
-                    if try_resolve_loop(neighbour, &mut grid, &mut known, &mut dsu, total) {
-                        queue.push_back(neighbour);
+                let Some(entry) = known[next].as_mut() else {
+                    continue; // not an undetermined `.` tile
+                };
+                if entry[BACK[dir]].is_none() {
+                    entry[BACK[dir]] = Some(conns[dir]);
+                    if try_resolve_loop(next, &mut grid, &mut known, &mut dsu, total) {
+                        queue.push_back(next);
                     }
                 }
             }
         }
 
-        let pending: Vec<Point> = known.keys().copied().collect();
         let mut progressed = false;
-        for p in pending {
-            if known.contains_key(&p)
-                && try_resolve_loop(p, &mut grid, &mut known, &mut dsu, total)
+        for tile in pending(&known) {
+            if known[tile].is_some()
+                && try_resolve_loop(tile, &mut grid, &mut known, &mut dsu, total)
             {
-                queue.push_back(p);
+                queue.push_back(tile);
                 progressed = true;
             }
         }
@@ -266,30 +275,31 @@ fn complete_loop(grid: &Grid<char>) -> Grid<char> {
 }
 
 fn try_resolve_loop(
-    p: Point,
+    tile: usize,
     grid: &mut Grid<char>,
-    known: &mut HashMap<Point, [Option<bool>; 4]>,
-    dsu: &mut MappingDisjointSet<Point>,
+    known: &mut Known,
+    dsu: &mut DisjointSet,
     total: usize,
 ) -> bool {
-    let mut k = known[&p];
+    let mut k = known[tile].expect("only pending tiles are resolved");
 
-    for (i, &dir) in DIRS.iter().enumerate() {
-        if k[i].is_none() {
-            let neighbour = p + dir;
-            if dsu.is_connected(&p, &neighbour) && dsu.size_of(&p) < total {
-                k[i] = Some(false);
-            }
+    for dir in DIRS {
+        if k[dir].is_none()
+            && let Some(next) = neighbour(grid, tile, dir)
+            && dsu.find(tile) == dsu.find(next)
+            && dsu.size_of(tile) < total
+        {
+            k[dir] = Some(false);
         }
     }
-    known.insert(p, k);
 
     let Some(fill) = decide_fill(k) else {
+        known[tile] = Some(k);
         return false;
     };
 
-    grid[p] = shape_from_connections(k.map(|s| s.unwrap_or(fill)));
-    known.remove(&p);
+    grid.g[tile] = shape_from_connections(k.map(|s| s.unwrap_or(fill)));
+    known[tile] = None;
     true
 }
 

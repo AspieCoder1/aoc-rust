@@ -8,11 +8,10 @@ use rustc_hash::{FxHashMap, FxHashSet};
 /// Maps each computer to the computers it's directly connected to.
 type Network<'a> = FxHashMap<&'a str, FxHashSet<&'a str>>;
 
-pub fn main(input: &str) -> Result<(usize, usize)> {
+pub fn main(input: &str) -> Result<(usize, String)> {
     let network = parse_input(input)?;
 
-    // TODO: part 2 once it's unlocked.
-    Ok((count_t_triangles(&network), 0))
+    Ok((count_t_triangles(&network), password(&network)))
 }
 
 /// Parses one connection per line, such as `kh-tc`. Connections go both ways,
@@ -54,6 +53,75 @@ fn count_t_triangles(network: &Network) -> usize {
         .iter()
         .filter(|triangle| triangle.iter().any(|name| name.starts_with('t')))
         .count()
+}
+
+/// Returns the largest set of computers that are all connected to each other.
+fn largest_party<'a>(network: &'a Network<'a>) -> Vec<&'a str> {
+    let mut search = PartySearch {
+        network,
+        party: Vec::new(),
+        best: Vec::new(),
+    };
+    search.grow(network.keys().copied().collect(), FxHashSet::default());
+    search.best
+}
+
+/// A search for the largest party, using the Bron–Kerbosch algorithm with a
+/// pivot.
+struct PartySearch<'a> {
+    network: &'a Network<'a>,
+    /// The party being built, all connected to each other.
+    party: Vec<&'a str>,
+    /// The largest party found so far.
+    best: Vec<&'a str>,
+}
+
+impl<'a> PartySearch<'a> {
+    /// Tries every way to grow `party` that could beat `best`.
+    ///
+    /// `candidates` are connected to everyone in `party`, so each could join
+    /// it. `excluded` could also join, but every party they're in has already
+    /// been explored, so they're only kept to tell when `party` can't grow.
+    fn grow(&mut self, mut candidates: FxHashSet<&'a str>, mut excluded: FxHashSet<&'a str>) {
+        // Even adding every candidate couldn't beat the best party so far.
+        if self.party.len() + candidates.len() <= self.best.len() {
+            return;
+        }
+
+        let network = self.network;
+
+        // The pivot is the computer with the most neighbours in `candidates`.
+        let Some(pivot) = candidates
+            .iter()
+            .chain(&excluded)
+            .max_by_key(|&&computer| candidates.intersection(&network[computer]).count())
+        else {
+            // Nothing can join, so `party` can't grow any further. The check
+            // above means it's larger than `best`.
+            self.best = self.party.clone();
+            return;
+        };
+
+        // Any party that can't grow must include the pivot or one of its
+        // non-neighbours, so only those need trying.
+        let to_try: Vec<_> = candidates.difference(&network[pivot]).copied().collect();
+        for computer in to_try {
+            let neighbours = &network[computer];
+            self.party.push(computer);
+            self.grow(&candidates & neighbours, &excluded & neighbours);
+            self.party.pop();
+            candidates.remove(computer);
+            excluded.insert(computer);
+        }
+    }
+}
+
+/// Returns the LAN party's password: its computers' names, sorted and joined
+/// with commas.
+fn password(network: &Network) -> String {
+    let mut party = largest_party(network);
+    party.sort_unstable();
+    party.join(",")
 }
 
 #[cfg(test)]
@@ -134,5 +202,29 @@ td-yn";
     fn part1_example() {
         let network = parse_input(EXAMPLE).unwrap();
         assert_eq!(count_t_triangles(&network), 7);
+    }
+
+    #[test]
+    fn finds_largest_party_where_greedy_could_fail() {
+        // Growing greedily from `a` and trying `b` first gets stuck at
+        // `{a, b}`, but `{a, c, d}` is larger.
+        let network = parse_input("a-b\na-c\na-d\nc-d").unwrap();
+        let mut party = largest_party(&network);
+        party.sort_unstable();
+        assert_eq!(party, ["a", "c", "d"]);
+    }
+
+    #[test]
+    fn finds_largest_party() {
+        let network = parse_input(EXAMPLE).unwrap();
+        let mut party = largest_party(&network);
+        party.sort_unstable();
+        assert_eq!(party, ["co", "de", "ka", "ta"]);
+    }
+
+    #[test]
+    fn part2_example() {
+        let network = parse_input(EXAMPLE).unwrap();
+        assert_eq!(password(&network), "co,de,ka,ta");
     }
 }

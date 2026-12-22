@@ -163,10 +163,9 @@ impl<T: Clone + Eq> Grid<T> {
         let mut crossings = 0;
         for x in pos.x..self.width as i32 {
             let p = Point::new(x, pos.y);
-            if boundary_fn(&self[p])
-                && pos.y > 0 && boundary_fn(&self[p + Point::UP]) {
-                    crossings += 1;
-                }
+            if boundary_fn(&self[p]) && pos.y > 0 && boundary_fn(&self[p + Point::UP]) {
+                crossings += 1;
+            }
         }
         crossings % 2 == 1
     }

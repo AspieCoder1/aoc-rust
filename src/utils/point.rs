@@ -312,7 +312,10 @@ mod tests {
         let p1 = Point::new(2, 0);
         let p2 = Point::new(0, 2);
         let pts = p1.points_between(p2);
-        assert_eq!(pts, vec![Point::new(2, 0), Point::new(1, 1), Point::new(0, 2)]);
+        assert_eq!(
+            pts,
+            vec![Point::new(2, 0), Point::new(1, 1), Point::new(0, 2)]
+        );
     }
 
     #[test]

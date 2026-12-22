@@ -96,8 +96,12 @@ impl<T: Ord + Copy> Node<T> {
 
     fn update_max_high(&mut self) {
         let mut m = self.interval.high;
-        if let Some(ref l) = self.left { m = max(m, l.max_high); }
-        if let Some(ref r) = self.right { m = max(m, r.max_high); }
+        if let Some(ref l) = self.left {
+            m = max(m, l.max_high);
+        }
+        if let Some(ref r) = self.right {
+            m = max(m, r.max_high);
+        }
         self.max_high = m;
     }
 }
@@ -152,8 +156,12 @@ impl<T: Ord + Copy> IntervalTree<T> {
         } else if low > n.interval.low || n.interval.high != high {
             n.right = Self::delete_rec(n.right.take(), low, high);
         } else {
-            if n.left.is_none() { return n.right; }
-            if n.right.is_none() { return n.left; }
+            if n.left.is_none() {
+                return n.right;
+            }
+            if n.right.is_none() {
+                return n.left;
+            }
 
             let (successor_iv, new_right) = Self::pop_min(n.right.take().unwrap());
             n.interval = successor_iv;
@@ -185,7 +193,11 @@ impl<T: Ord + Copy> IntervalTree<T> {
         results
     }
 
-    fn find_all_overlapping_rec(node: &Option<Box<Node<T>>>, query: Interval<T>, results: &mut Vec<Interval<T>>) {
+    fn find_all_overlapping_rec(
+        node: &Option<Box<Node<T>>>,
+        query: Interval<T>,
+        results: &mut Vec<Interval<T>>,
+    ) {
         let n = match node {
             Some(n) if n.max_high >= query.low => n,
             _ => return,
@@ -281,7 +293,7 @@ mod tests {
     fn test_delete_root_two_children() {
         let mut tree = IntervalTree::new();
         tree.insert(10, 20); // Root
-        tree.insert(5, 5);   // Left
+        tree.insert(5, 5); // Left
         tree.insert(20, 25); // Right
 
         tree.delete(10, 20);
@@ -333,7 +345,9 @@ mod tests {
             Interval::new(-10, -10),
             Interval::new(0, 0),
             Interval::new(10, 10),
-        ].into_iter().collect();
+        ]
+        .into_iter()
+        .collect();
 
         assert_eq!(tree.find_at_point(-10).len(), 1);
         assert_eq!(tree.find_at_point(0).len(), 1);

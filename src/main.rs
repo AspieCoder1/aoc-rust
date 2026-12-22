@@ -1,8 +1,10 @@
 use clap::Parser;
 use colored::{ColoredString, Colorize};
-use indicatif::{ProgressBar, ProgressStyle};
+use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use std::fs;
+use std::io::IsTerminal;
 use std::path::Path;
+use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use aoc::{Solution, year2024, year2025, year2026};
@@ -16,7 +18,20 @@ struct Args {
     day: Option<u32>,
 }
 
-fn main() {
+/// Width of the results table's time column, enough for e.g. `1234.5ms`.
+const TIME_WIDTH: usize = 9;
+/// Width of the Part 1 column. Longer answers push the rest of their own line
+/// over rather than being cut off.
+const ANSWER_WIDTH: usize = 16;
+
+/// How a single day's run ended.
+enum Outcome {
+    Solved(Duration),
+    MissingInput,
+    Failed(Duration),
+}
+
+fn main() -> ExitCode {
     let args = Args::parse();
 
     // 1. Pretty Header
@@ -25,6 +40,12 @@ fn main() {
         " ❄  ADVENT OF CODE RUNNER  ❄ ".bold().white().on_blue()
     );
     println!("{}", "=".repeat(32).blue());
+    if cfg!(debug_assertions) {
+        println!(
+            "{}",
+            "⚠ Debug build: timings aren't representative, use --release".yellow()
+        );
+    }
 
     let all_solutions: Vec<Solution> = [
         year2024::get_solutions(),
@@ -39,10 +60,19 @@ fn main() {
 
     if all_solutions.is_empty() {
         println!("{}", "  No solutions matched your filters.".dimmed());
-        return;
+        return ExitCode::FAILURE;
     }
 
-    let pb = ProgressBar::new(all_solutions.len() as u64);
+    // The progress bar only makes sense in a terminal. When the output is piped
+    // or redirected, it is hidden and results are printed directly instead.
+    let pb = if std::io::stdout().is_terminal() {
+        ProgressBar::with_draw_target(
+            Some(all_solutions.len() as u64),
+            ProgressDrawTarget::stdout(),
+        )
+    } else {
+        ProgressBar::hidden()
+    };
 
     // 2. Prettier Bar Style
     pb.set_style(
@@ -55,25 +85,61 @@ fn main() {
 
     let mut total_stars = 0;
     let mut total_duration = Duration::ZERO;
+    let mut failures = 0;
+    let mut solved_times = Vec::new();
     let mut current_year = None;
+    // Per-year subtotals are only shown when the run covers several years.
+    let multiple_years = all_solutions
+        .first()
+        .zip(all_solutions.last())
+        .is_some_and(|(first, last)| first.year != last.year);
+    let mut year_stars = 0;
+    let mut year_duration = Duration::ZERO;
 
     for solution in all_solutions {
         // Grouping by Year
         if current_year != Some(solution.year) {
+            if multiple_years && current_year.is_some() {
+                print_year_total(&pb, year_stars, year_duration);
+            }
+            year_stars = 0;
+            year_duration = Duration::ZERO;
             current_year = Some(solution.year);
-            pb.println(format!(
-                "\n📅 {}",
-                solution.year.to_string().bold().underline().blue()
-            ));
+            print_line(
+                &pb,
+                format!(
+                    "\n📅 {}\n{}",
+                    solution.year.to_string().bold().underline().blue(),
+                    format!(
+                        "  {:<6}  {:>TIME_WIDTH$}  {:<ANSWER_WIDTH$}  {}",
+                        "Day", "Time", "Part 1", "Part 2"
+                    )
+                    .dimmed()
+                ),
+            );
         }
 
         pb.set_message(format!("Day {:02}", solution.day));
 
-        let (stars, duration) = run_solution(&solution, &pb);
-
-        total_stars += stars;
-        total_duration += duration;
+        match run_solution(&solution, &pb) {
+            Outcome::Solved(duration) => {
+                year_stars += 2;
+                year_duration += duration;
+                total_stars += 2;
+                total_duration += duration;
+                solved_times.push((solution.year, solution.day, duration));
+            }
+            Outcome::MissingInput => {}
+            Outcome::Failed(duration) => {
+                failures += 1;
+                year_duration += duration;
+                total_duration += duration;
+            }
+        }
         pb.inc(1);
+    }
+    if multiple_years {
+        print_year_total(&pb, year_stars, year_duration);
     }
 
     pb.finish_and_clear();
@@ -83,19 +149,64 @@ fn main() {
     println!("{}", "─".repeat(20).magenta());
     println!("⭐ Stars:    {}", total_stars.to_string().yellow().bold());
     println!("🕓 Time:     {}", format_duration(total_duration).bold());
+    if failures > 0 {
+        println!("❌ Failed:   {}", failures.to_string().red().bold());
+    }
+    if solved_times.len() > 1 {
+        solved_times.sort_unstable_by_key(|&(_, _, duration)| std::cmp::Reverse(duration));
+        println!("🐢 Slowest:");
+        for (year, day, duration) in solved_times.iter().take(3) {
+            println!(
+                "    {year} Day {day:02}  {}",
+                format_duration_padded(*duration)
+            );
+        }
+    }
     println!("{}\n", "─".repeat(20).magenta());
+
+    if failures > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
 }
 
-fn run_solution(sol: &Solution, pb: &ProgressBar) -> (u32, Duration) {
+/// Prints a year's stars and time under its table.
+fn print_year_total(pb: &ProgressBar, stars: u32, duration: Duration) {
+    print_line(
+        pb,
+        format!(
+            "  {:<6}  {}  {}",
+            "Total".dimmed(),
+            format_duration_padded(duration),
+            format!("⭐ {stars}").yellow()
+        ),
+    );
+}
+
+/// Prints above the progress bar, or directly when the bar is hidden (in which
+/// case indicatif would silently drop the line).
+fn print_line(pb: &ProgressBar, line: String) {
+    if pb.is_hidden() {
+        println!("{line}");
+    } else {
+        pb.println(line);
+    }
+}
+
+fn run_solution(sol: &Solution, pb: &ProgressBar) -> Outcome {
     let path_str = format!("input/year{}/day{:02}.txt", sol.year, sol.day);
     let Ok(data) = fs::read_to_string(Path::new(&path_str)) else {
-        pb.println(format!(
-            "  {} Day {:02}: {}",
-            "⚠".red(),
-            sol.day,
-            "Input missing".dimmed()
-        ));
-        return (0, Duration::ZERO);
+        print_line(
+            pb,
+            format!(
+                "  Day {:02}  {:>TIME_WIDTH$}  {}",
+                sol.day,
+                "",
+                "⚠ Input missing".dimmed()
+            ),
+        );
+        return Outcome::MissingInput;
     };
 
     let start = Instant::now();
@@ -105,35 +216,49 @@ fn run_solution(sol: &Solution, pb: &ProgressBar) -> (u32, Duration) {
     let (p1, p2) = match result {
         Ok(parts) => parts,
         Err(e) => {
-            pb.println(format!(
-                "  {} Day {:02}: {}",
-                "⚠".red(),
-                sol.day,
-                format!("Error: {e}").red()
-            ));
-            return (0, elapsed);
+            print_line(
+                pb,
+                format!(
+                    "  Day {:02}  {}  {}",
+                    sol.day,
+                    format_duration_padded(elapsed),
+                    format!("⚠ Error: {e:#}").red()
+                ),
+            );
+            return Outcome::Failed(elapsed);
         }
     };
 
-    pb.println(format!(
-        "  {} Day {:02} {} {}\n    {} {}\n    {} {}",
-        "✨".blue(),
-        sol.day,
-        "─".dimmed(),
-        format_duration(elapsed),
-        "▪ Part 1:".dimmed(),
-        p1.white().bold(),
-        "▪ Part 2:".dimmed(),
-        p2.white().bold(),
-    ));
+    print_line(
+        pb,
+        format!(
+            "  Day {:02}  {}  {}  {}",
+            sol.day,
+            format_duration_padded(elapsed),
+            format!("{p1:<ANSWER_WIDTH$}").bold(),
+            p2.bold(),
+        ),
+    );
 
-    (2, elapsed)
+    Outcome::Solved(elapsed)
 }
 
 /// Formats a duration in a suitable unit, colour-coded by how slow it is
 /// (heatmap style).
 fn format_duration(d: Duration) -> ColoredString {
-    let text = format!("{d:.1?}");
+    colour_by_duration(format!("{d:.1?}"), d)
+}
+
+/// Like [`format_duration`], right-aligned to the table's time column.
+fn format_duration_padded(d: Duration) -> ColoredString {
+    colour_by_duration(format!("{:>TIME_WIDTH$}", format!("{d:.1?}")), d)
+}
+
+/// Colours `text` green, yellow or red depending on how slow `d` is.
+///
+/// Padding is applied before colouring, since the colour codes would otherwise
+/// count towards the width.
+fn colour_by_duration(text: String, d: Duration) -> ColoredString {
     if d < Duration::from_millis(100) {
         text.green()
     } else if d < Duration::from_secs(1) {

@@ -83,7 +83,7 @@ where
 impl<T> Default for MappingDisjointSet<T>
 where
     T: Eq + Hash + Clone,
- {
+{
     fn default() -> Self {
         Self::new()
     }
@@ -242,7 +242,10 @@ mod tests {
             group.sort_unstable();
         }
         all_sets.sort();
-        assert_eq!(all_sets, vec![vec!["Alice", "Bob"], vec!["Charlie", "David"]]);
+        assert_eq!(
+            all_sets,
+            vec![vec!["Alice", "Bob"], vec!["Charlie", "David"]]
+        );
     }
 
     #[test]

@@ -23,6 +23,13 @@ const TIME_WIDTH: usize = 9;
 /// Width of the Part 1 column. Longer answers push the rest of their own line
 /// over rather than being cut off.
 const ANSWER_WIDTH: usize = 16;
+/// Width of the final summary block. Its widest lines are the slowest days,
+/// `    YYYY Day DD  ` (17 columns) followed by a time column.
+const SUMMARY_WIDTH: usize = 17 + TIME_WIDTH;
+/// Columns taken by a summary label: a 2-column emoji, a space and the label
+/// padded to 7, leaving the rest of `SUMMARY_WIDTH` for the right-aligned
+/// value.
+const LABEL_WIDTH: usize = 10;
 
 /// How a single day's run ended.
 enum Outcome {
@@ -145,12 +152,26 @@ fn main() -> ExitCode {
     pb.finish_and_clear();
 
     // 3. Final Summary Table-style
+    let value_width = SUMMARY_WIDTH - LABEL_WIDTH;
+    let rule = "─".repeat(SUMMARY_WIDTH).magenta();
     println!("\n{}", "📊 FINAL STATS".bold().magenta());
-    println!("{}", "─".repeat(20).magenta());
-    println!("⭐ Stars:    {}", total_stars.to_string().yellow().bold());
-    println!("🕓 Time:     {}", format_duration(total_duration).bold());
+    println!("{rule}");
+    println!(
+        "⭐ {:<7}{}",
+        "Stars:",
+        format!("{total_stars:>value_width$}").yellow().bold()
+    );
+    println!(
+        "🕓 {:<7}{}",
+        "Time:",
+        format_duration(total_duration, value_width).bold()
+    );
     if failures > 0 {
-        println!("❌ Failed:   {}", failures.to_string().red().bold());
+        println!(
+            "❌ {:<7}{}",
+            "Failed:",
+            format!("{failures:>value_width$}").red().bold()
+        );
     }
     if solved_times.len() > 1 {
         solved_times.sort_unstable_by_key(|&(_, _, duration)| std::cmp::Reverse(duration));
@@ -158,11 +179,11 @@ fn main() -> ExitCode {
         for (year, day, duration) in solved_times.iter().take(3) {
             println!(
                 "    {year} Day {day:02}  {}",
-                format_duration_padded(*duration)
+                format_duration(*duration, TIME_WIDTH)
             );
         }
     }
-    println!("{}\n", "─".repeat(20).magenta());
+    println!("{rule}\n");
 
     if failures > 0 {
         ExitCode::FAILURE
@@ -178,7 +199,7 @@ fn print_year_total(pb: &ProgressBar, stars: u32, duration: Duration) {
         format!(
             "  {:<6}  {}  {}",
             "Total".dimmed(),
-            format_duration_padded(duration),
+            format_duration(duration, TIME_WIDTH),
             format!("⭐ {stars}").yellow()
         ),
     );
@@ -221,7 +242,7 @@ fn run_solution(sol: &Solution, pb: &ProgressBar) -> Outcome {
                 format!(
                     "  Day {:02}  {}  {}",
                     sol.day,
-                    format_duration_padded(elapsed),
+                    format_duration(elapsed, TIME_WIDTH),
                     format!("⚠ Error: {e:#}").red()
                 ),
             );
@@ -234,7 +255,7 @@ fn run_solution(sol: &Solution, pb: &ProgressBar) -> Outcome {
         format!(
             "  Day {:02}  {}  {}  {}",
             sol.day,
-            format_duration_padded(elapsed),
+            format_duration(elapsed, TIME_WIDTH),
             format!("{p1:<ANSWER_WIDTH$}").bold(),
             p2.bold(),
         ),
@@ -243,15 +264,10 @@ fn run_solution(sol: &Solution, pb: &ProgressBar) -> Outcome {
     Outcome::Solved(elapsed)
 }
 
-/// Formats a duration in a suitable unit, colour-coded by how slow it is
-/// (heatmap style).
-fn format_duration(d: Duration) -> ColoredString {
-    colour_by_duration(format!("{d:.1?}"), d)
-}
-
-/// Like [`format_duration`], right-aligned to the table's time column.
-fn format_duration_padded(d: Duration) -> ColoredString {
-    colour_by_duration(format!("{:>TIME_WIDTH$}", format!("{d:.1?}")), d)
+/// Formats a duration in a suitable unit, right-aligned to `width` and
+/// colour-coded by how slow it is (heatmap style).
+fn format_duration(d: Duration, width: usize) -> ColoredString {
+    colour_by_duration(format!("{:>width$}", format!("{d:.1?}")), d)
 }
 
 /// Colours `text` green, yellow or red depending on how slow `d` is.

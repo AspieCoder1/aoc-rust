@@ -1,7 +1,10 @@
 //! Advent of Code 2026 Day 4
+//!
 //! Link: <https://adventofcode.com/2026/day/4>
 
-pub fn main(input: &str) -> anyhow::Result<(usize, usize)> {
+use anyhow::Result;
+
+pub fn main(input: &str) -> Result<(usize, usize)> {
     Ok((part1(input), part2(input)))
 }
 

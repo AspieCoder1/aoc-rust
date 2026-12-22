@@ -1,6 +1,6 @@
 //! A 2D coordinate utility for grid-based puzzles.
 //!
-//! Optimized for a y-down coordinate system (standard in grids).
+//! Optimised for a y-down coordinate system (standard in grids).
 //! Provides vector arithmetic and rotation logic.
 
 use std::fmt::{Display, Formatter};

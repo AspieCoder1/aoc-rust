@@ -30,7 +30,7 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
 
         while let Some(curr) = stack.pop() {
             region_points.insert(curr);
-            for next in grid.cardinal_neighbors(curr) {
+            for next in grid.cardinal_neighbours(curr) {
                 if grid[next] == region_char && !global_visited.contains(&next) {
                     global_visited.insert(next);
                     stack.push(next);
@@ -53,13 +53,13 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
 fn calculate_perimeter(grid: &Grid<char>, region: &HashSet<Point>) -> usize {
     let mut perimeter = 0;
     for &p in region {
-        let mut neighbors_in_region = 0;
-        for next in grid.cardinal_neighbors(p) {
+        let mut neighbours_in_region = 0;
+        for next in grid.cardinal_neighbours(p) {
             if region.contains(&next) {
-                neighbors_in_region += 1;
+                neighbours_in_region += 1;
             }
         }
-        perimeter += 4 - neighbors_in_region;
+        perimeter += 4 - neighbours_in_region;
     }
     perimeter
 }
@@ -73,7 +73,7 @@ fn calculate_perimeter(grid: &Grid<char>, region: &HashSet<Point>) -> usize {
 /// isn't).
 fn calculate_corners(grid: &Grid<char>, region: &HashSet<Point>) -> usize {
     let mut corners = 0;
-    let region_char = grid[*region.iter().next().unwrap()];
+    let region_char = grid[*region.iter().next().expect("regions are never empty")];
 
     for &p in region {
         // We check 4 quadrants around the point

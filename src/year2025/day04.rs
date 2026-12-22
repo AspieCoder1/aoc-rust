@@ -1,10 +1,11 @@
 //! Advent of Code 2025 Day 4
-//! Link: <https://adventofcode.com/2025/day/4>
 //!
+//! Link: <https://adventofcode.com/2025/day/4>
+
 use anyhow::Result;
 
-pub fn main(data: &str) -> Result<(u32, u32)> {
-    let input = parse_input(data)?;
+pub fn main(input: &str) -> Result<(u32, u32)> {
+    let input = parse_input(input)?;
 
     Ok((part1(&input), part2(&input)))
 }
@@ -55,7 +56,7 @@ pub fn get_accessible_cells(input: &[Vec<char>]) -> Vec<(usize, usize)> {
                 continue;
             }
 
-            let num_neighbors = [
+            let num_neighbours = [
                 input[r - 1][c - 1],
                 input[r - 1][c],
                 input[r - 1][c + 1],
@@ -69,7 +70,7 @@ pub fn get_accessible_cells(input: &[Vec<char>]) -> Vec<(usize, usize)> {
             .filter(|&&c| c == '@')
             .count();
 
-            if num_neighbors < 4 {
+            if num_neighbours < 4 {
                 cells.push((r, c));
             }
         }

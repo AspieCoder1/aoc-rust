@@ -1,6 +1,8 @@
 //! Advent of Code 2026 Day 5
+//!
 //! Link: <https://adventofcode.com/2026/day/5>
 
+use anyhow::Result;
 use std::collections::{HashSet, VecDeque};
 use std::str::FromStr;
 
@@ -86,13 +88,13 @@ impl FromStr for Button {
     }
 }
 
-pub fn main(input: &str) -> anyhow::Result<(usize, usize)> {
+pub fn main(input: &str) -> Result<(usize, usize)> {
     let input = parse_input(input)?;
 
     Ok((part1(&input), part2(&input)))
 }
 
-fn parse_input(input: &str) -> anyhow::Result<Vec<Button>> {
+fn parse_input(input: &str) -> Result<Vec<Button>> {
     input.split_whitespace().map(str::parse).collect::<Result<Vec<_>, _>>()
 }
 

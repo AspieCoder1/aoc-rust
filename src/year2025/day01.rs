@@ -1,7 +1,8 @@
 //! Advent of Code 2025 Day 1
-//! Link: <https://adventofcode.com/2025/day/1>
 //!
-use anyhow::Result;
+//! Link: <https://adventofcode.com/2025/day/1>
+
+use anyhow::{Context, Result, bail};
 use std::str::FromStr;
 
 pub fn main(input: &str) -> Result<(i64, i64)> {
@@ -60,14 +61,15 @@ impl FromStr for Command {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         use Command::*;
 
-        let (cmd, d) = s.split_at(1);
+        let (cmd, d) = s
+            .split_at_checked(1)
+            .with_context(|| format!("Invalid command {s:?}"))?;
         let dist: i64 = d.parse()?;
-        let c = cmd.chars().next().unwrap();
 
-        Ok(match c {
-            'L' => Left(dist),
-            'R' => Right(dist),
-            _ => unreachable!("Only 'L' or 'R' are valid first letters of commands."),
+        Ok(match cmd {
+            "L" => Left(dist),
+            "R" => Right(dist),
+            _ => bail!("Command should start with 'L' or 'R': {s:?}"),
         })
     }
 }

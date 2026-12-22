@@ -1,4 +1,6 @@
-//! Advent of Code 2024 Day 9 (Alternative)
+//! Advent of Code 2025 Day 9
+//!
+//! Link: <https://adventofcode.com/2025/day/9>
 //!
 //! Solving for max area rectangle inside a non-convex polygon using
 //! Coordinate Compression and 2D Prefix Sums.
@@ -9,8 +11,8 @@ use anyhow::Result;
 use itertools::Itertools;
 use std::collections::HashMap;
 
-pub fn main(data: &str) -> Result<(usize, usize)> {
-    let input = parse_input(data)?;
+pub fn main(input: &str) -> Result<(usize, usize)> {
+    let input = parse_input(input)?;
     Ok((part1(&input), part2(&input)))
 }
 
@@ -52,7 +54,7 @@ impl Compressed {
     fn new(points: &[i32]) -> Self {
         let mut coords = Vec::new();
         for &p in points {
-            // Include neighbors to ensure we represent the space between points
+            // Include neighbours to ensure we represent the space between points
             coords.push(p);
             coords.push(p + 1);
         }

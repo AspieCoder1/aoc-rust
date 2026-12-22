@@ -2,14 +2,14 @@
 //!
 //! Link: <https://adventofcode.com/2024/day/5>
 
-use anyhow::{Error, Result};
+use anyhow::{Context, Error, Result};
 use itertools::Itertools;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 
-pub fn main(input_date: &str) -> Result<(usize, usize)> {
-    let input = parse_input(input_date)?;
+pub fn main(input: &str) -> Result<(usize, usize)> {
+    let input = parse_input(input)?;
     Ok((part1(&input), part2(&input)))
 }
 
@@ -81,29 +81,34 @@ impl FromStr for Input {
     type Err = Error;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
-        let (orderings, updates) = input.split_once("\n\n").unwrap();
+        let (orderings, updates) = input
+            .split_once("\n\n")
+            .context("Missing blank line between orderings and updates")?;
         let mut ordering: HashMap<usize, HashSet<usize>> = HashMap::new();
 
         for comparison in orderings.lines() {
-            if let Some((left, right)) = comparison.split_once('|')
-                && let (Ok(left), Ok(right)) =
-                    (left.trim().parse::<usize>(), right.trim().parse::<usize>())
-            {
-                ordering.entry(left).or_default().insert(right);
-            }
+            let (left, right) = comparison
+                .split_once('|')
+                .with_context(|| format!("Invalid ordering {comparison:?}"))?;
+            ordering
+                .entry(left.trim().parse()?)
+                .or_default()
+                .insert(right.trim().parse()?);
         }
 
-        Ok(Self {
-            ordering,
-            updates: updates
-                .lines()
-                .map(|line| {
-                    line.split(',')
-                        .map(|num| num.parse().unwrap())
-                        .collect::<Vec<_>>()
-                })
-                .collect::<Vec<_>>(),
-        })
+        let updates = updates
+            .lines()
+            .map(|line| {
+                line.split(',')
+                    .map(|num| {
+                        num.parse()
+                            .with_context(|| format!("Invalid page {num:?} in {line:?}"))
+                    })
+                    .collect()
+            })
+            .collect::<Result<_>>()?;
+
+        Ok(Self { ordering, updates })
     }
 }
 

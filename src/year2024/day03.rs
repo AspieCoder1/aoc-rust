@@ -19,8 +19,8 @@ fn parse_input(input_data: &str) -> Result<Vec<Instruction>> {
             if cap.get(1).is_some() {
                 let mul_capture = mul_regex.captures(&cap[1]);
                 if let Some(mul) = mul_capture {
-                    let a = mul[1].parse::<usize>().unwrap();
-                    let b = mul[2].parse::<usize>().unwrap();
+                    let a = mul[1].parse::<usize>().expect("regex only matches 1-3 digits");
+                    let b = mul[2].parse::<usize>().expect("regex only matches 1-3 digits");
                     Instruction::Mul(a, b)
                 } else {
                     panic!("Invalid mul capture");

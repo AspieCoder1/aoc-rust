@@ -103,7 +103,7 @@ impl FromStr for Robot {
     fn from_str(s: &str) -> Result<Self> {
         static RE: OnceLock<Regex> = OnceLock::new();
         let caps = RE
-            .get_or_init(|| Regex::new(r"p=(-?\d+),(-?\d+) v=(-?\d+),(-?\d+)").unwrap())
+            .get_or_init(|| Regex::new(r"p=(-?\d+),(-?\d+) v=(-?\d+),(-?\d+)").expect("regex should be valid"))
             .captures(s)
             .context("Parse error")?;
 

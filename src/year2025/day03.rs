@@ -1,10 +1,11 @@
 //! Advent of Code 2025 Day 3
-//! Link: <https://adventofcode.com/2025/day/3>
 //!
-use anyhow::Result;
+//! Link: <https://adventofcode.com/2025/day/3>
 
-pub fn main(data: &str) -> Result<(u64, u64)> {
-    let input = parse_input(data).unwrap();
+use anyhow::{Context, Result};
+
+pub fn main(input: &str) -> Result<(u64, u64)> {
+    let input = parse_input(input)?;
     let (part1, part2) = solve(input);
 
     Ok((part1, part2))
@@ -17,20 +18,16 @@ pub fn solve(input: Vec<Vec<u32>>) -> (u64, u64) {
     (part1, part2)
 }
 
-type NestedU32 = Vec<Vec<u32>>;
 
-pub fn parse_input(input: &str) -> Result<Vec<Vec<u32>>, String> {
+pub fn parse_input(input: &str) -> Result<Vec<Vec<u32>>> {
     input
         .lines()
         .map(|line| {
             line.chars()
-                .map(|c| {
-                    c.to_digit(10)
-                        .ok_or_else(|| format!("Parsing error: Invalid digit '{}' found.", c))
-                })
-                .collect::<Result<Vec<u32>, String>>()
+                .map(|c| c.to_digit(10).with_context(|| format!("Invalid digit {c:?}")))
+                .collect()
         })
-        .collect::<Result<NestedU32, String>>()
+        .collect()
 }
 
 pub fn part1(input: &[Vec<u32>]) -> u64 {

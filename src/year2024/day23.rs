@@ -163,7 +163,7 @@ tb-vc
 td-yn";
 
     #[test]
-    fn parses_connections_both_ways() {
+    fn test_parses_connections_both_ways() {
         let network = parse_input("kh-tc\nqp-kh").unwrap();
         assert_eq!(network.len(), 3);
         assert!(network["kh"].contains("tc"));
@@ -172,12 +172,12 @@ td-yn";
     }
 
     #[test]
-    fn rejects_invalid_connection() {
+    fn test_rejects_invalid_connection() {
         assert!(parse_input("kh-tc\nkhtc").is_err());
     }
 
     #[test]
-    fn finds_all_triangles() {
+    fn test_finds_all_triangles() {
         let network = parse_input(EXAMPLE).unwrap();
         let mut found = triangles(&network);
         found.sort_unstable();
@@ -199,13 +199,13 @@ td-yn";
     }
 
     #[test]
-    fn part1_example() {
+    fn test_part1_example() {
         let network = parse_input(EXAMPLE).unwrap();
         assert_eq!(count_t_triangles(&network), 7);
     }
 
     #[test]
-    fn finds_largest_party_where_greedy_could_fail() {
+    fn test_finds_largest_party_where_greedy_could_fail() {
         // Growing greedily from `a` and trying `b` first gets stuck at
         // `{a, b}`, but `{a, c, d}` is larger.
         let network = parse_input("a-b\na-c\na-d\nc-d").unwrap();
@@ -215,7 +215,7 @@ td-yn";
     }
 
     #[test]
-    fn finds_largest_party() {
+    fn test_finds_largest_party() {
         let network = parse_input(EXAMPLE).unwrap();
         let mut party = largest_party(&network);
         party.sort_unstable();
@@ -223,7 +223,7 @@ td-yn";
     }
 
     #[test]
-    fn part2_example() {
+    fn test_part2_example() {
         let network = parse_input(EXAMPLE).unwrap();
         assert_eq!(password(&network), "co,de,ka,ta");
     }

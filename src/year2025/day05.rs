@@ -1,13 +1,14 @@
 //! Advent of Code 2025 Day 5
-//! Link: <https://adventofcode.com/2025/day/5>
 //!
-use anyhow::{Error, Result};
+//! Link: <https://adventofcode.com/2025/day/5>
+
+use anyhow::{Context, Error, Result};
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 use std::str::FromStr;
 
-pub fn main(data: &str) -> Result<(u32, u64)> {
-    let input = parse_input(data)?;
+pub fn main(input: &str) -> Result<(u32, u64)> {
+    let input = parse_input(input)?;
     Ok((part1(&input), part2(&input)))
 }
 
@@ -50,7 +51,9 @@ fn merge_intervals(intervals: &[Interval]) -> Vec<Interval> {
         let mut merged_intervals = vec![initial_interval];
 
         while let Some(Reverse(interval)) = min_heap.pop() {
-            let previous_interval = merged_intervals.last_mut().unwrap();
+            let previous_interval = merged_intervals
+                .last_mut()
+                .expect("merged_intervals starts with the first interval");
             if interval.start <= previous_interval.end {
                 previous_interval.end = u64::max(previous_interval.end, interval.end);
             } else {
@@ -79,22 +82,31 @@ impl FromStr for Input {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let (intervals, ingredient_ids) = s.split_once("\n\n").unwrap();
-        Ok(Self {
-            intervals: intervals
-                .lines()
-                .map(|line| {
-                    let (a, b) = line.split_once('-').unwrap();
-                    Interval {
-                        start: a.parse().unwrap(),
-                        end: b.parse().unwrap(),
-                    }
+        let (intervals, ingredient_ids) = s
+            .split_once("\n\n")
+            .context("Missing blank line between intervals and ingredient IDs")?;
+        let intervals = intervals
+            .lines()
+            .map(|line| {
+                let (a, b) = line
+                    .split_once('-')
+                    .with_context(|| format!("Invalid interval {line:?}"))?;
+                Ok(Interval {
+                    start: a.parse()?,
+                    end: b.parse()?,
                 })
-                .collect(),
-            ingredient_ids: ingredient_ids
-                .lines()
-                .map(|line| line.parse().unwrap())
-                .collect(),
+            })
+            .collect::<Result<_>>()?;
+        let ingredient_ids = ingredient_ids
+            .lines()
+            .map(|line| {
+                line.parse()
+                    .with_context(|| format!("Invalid ingredient ID {line:?}"))
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            intervals,
+            ingredient_ids,
         })
     }
 }

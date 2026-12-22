@@ -2,19 +2,22 @@
 //!
 //! Link: <https://adventofcode.com/2024/day/11>
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use rustc_hash::FxHashMap;
 
-pub fn main(input_data: &str) -> Result<(usize, usize)> {
-    let initial_state = parse_input(input_data);
+pub fn main(input: &str) -> Result<(usize, usize)> {
+    let initial_state = parse_input(input)?;
     Ok((part1(&initial_state), part2(&initial_state)))
 }
 
-fn parse_input(input_data: &str) -> Vec<usize> {
-    input_data
+fn parse_input(input: &str) -> Result<Vec<usize>> {
+    input
         .split_whitespace()
-        .map(str::parse::<usize>)
-        .filter_map(Result::ok)
+        .map(|stone| {
+            stone
+                .parse()
+                .with_context(|| format!("Invalid stone {stone:?}"))
+        })
         .collect()
 }
 
@@ -98,7 +101,7 @@ mod tests {
 
     #[test]
     fn test_get_num_stones() {
-        let input = parse_input(EXAMPLE);
+        let input = parse_input(EXAMPLE).unwrap();
         assert_eq!(get_num_stones(&input, 25), 55312);
     }
 
@@ -106,7 +109,7 @@ mod tests {
     fn test_get_num_stones_after_six_blinks() {
         // The puzzle statement's own worked example: "125 17" produces 22
         // stones after 6 blinks.
-        let input = parse_input(EXAMPLE);
+        let input = parse_input(EXAMPLE).unwrap();
         assert_eq!(get_num_stones(&input, 6), 22);
     }
 
@@ -118,7 +121,7 @@ mod tests {
         // regression check on the n_iter=75 path (part1's tests only
         // exercise n_iter=25).
         let data = std::fs::read_to_string("input/year2024/day11.txt").unwrap();
-        let input = parse_input(&data);
+        let input = parse_input(&data).unwrap();
         assert_eq!(part2(&input), 229557103025807);
     }
 }

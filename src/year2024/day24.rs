@@ -296,7 +296,7 @@ tgd XOR rvg -> z12
 tnw OR pbm -> gnj";
 
     #[test]
-    fn parses_small_example() {
+    fn test_parses_small_example() {
         let circuit = parse_input(SMALL_EXAMPLE).unwrap();
         assert_eq!(circuit.initial.len(), 6);
         assert!(circuit.initial["x01"]);
@@ -313,7 +313,7 @@ tnw OR pbm -> gnj";
     }
 
     #[test]
-    fn rejects_invalid_input() {
+    fn test_rejects_invalid_input() {
         assert!(parse_input("x00: 1\n\nx00 NAND y00 -> z00").is_err());
         assert!(parse_input("x00: 2\n\nx00 AND y00 -> z00").is_err());
         assert!(parse_input("x00: 1\n\nx00 AND -> z00").is_err());
@@ -321,7 +321,7 @@ tnw OR pbm -> gnj";
     }
 
     #[test]
-    fn applies_each_op() {
+    fn test_applies_each_op() {
         for (a, b) in [(false, false), (false, true), (true, false), (true, true)] {
             assert_eq!(Op::And.apply(a, b), a && b);
             assert_eq!(Op::Or.apply(a, b), a || b);
@@ -330,7 +330,7 @@ tnw OR pbm -> gnj";
     }
 
     #[test]
-    fn simulates_small_example() {
+    fn test_simulates_small_example() {
         let wires = simulate(&parse_input(SMALL_EXAMPLE).unwrap());
         assert!(!wires["z00"]);
         assert!(!wires["z01"]);
@@ -340,7 +340,7 @@ tnw OR pbm -> gnj";
     }
 
     #[test]
-    fn simulates_gates_in_any_order() {
+    fn test_simulates_gates_in_any_order() {
         // `z05` is listed third, but its inputs come from gates further down.
         let wires = simulate(&parse_input(LARGE_EXAMPLE).unwrap());
         assert!(wires["z05"]);
@@ -348,19 +348,19 @@ tnw OR pbm -> gnj";
     }
 
     #[test]
-    fn part1_small_example() {
+    fn test_part1_small_example() {
         let wires = simulate(&parse_input(SMALL_EXAMPLE).unwrap());
         assert_eq!(read_number(&wires, 'z'), 4);
     }
 
     #[test]
-    fn part1_large_example() {
+    fn test_part1_large_example() {
         let wires = simulate(&parse_input(LARGE_EXAMPLE).unwrap());
         assert_eq!(read_number(&wires, 'z'), 2024);
     }
 
     #[test]
-    fn reads_x_and_y_too() {
+    fn test_reads_x_and_y_too() {
         let wires = parse_input(SMALL_EXAMPLE).unwrap().initial;
         assert_eq!(read_number(&wires, 'x'), 0b111);
         assert_eq!(read_number(&wires, 'y'), 0b010);
@@ -398,7 +398,7 @@ b02 OR p02 -> z03";
     }
 
     #[test]
-    fn adder_example_adds() {
+    fn test_adder_example_adds() {
         let wires = simulate(&parse_input(ADDER).unwrap());
         assert_eq!(read_number(&wires, 'x'), 3);
         assert_eq!(read_number(&wires, 'y'), 6);
@@ -406,7 +406,7 @@ b02 OR p02 -> z03";
     }
 
     #[test]
-    fn lists_ops_each_wire_feeds() {
+    fn test_lists_ops_each_wire_feeds() {
         let circuit = parse_input(ADDER).unwrap();
         let ops = ops_fed(&circuit.gates);
         let mut s01 = ops["s01"].clone();
@@ -418,13 +418,13 @@ b02 OR p02 -> z03";
     }
 
     #[test]
-    fn correct_adder_has_no_swaps() {
+    fn test_correct_adder_has_no_swaps() {
         let circuit = parse_input(ADDER).unwrap();
         assert!(swapped_wires(&circuit).is_empty());
     }
 
     #[test]
-    fn finds_swapped_sum_and_pass() {
+    fn test_finds_swapped_sum_and_pass() {
         // Rules 1 and 2: an AND writes `z01`, and an XOR writes `p01`. With
         // these inputs it still adds 3 + 6 correctly, which is why checking
         // the pattern beats trying a sum.
@@ -435,7 +435,7 @@ b02 OR p02 -> z03";
     }
 
     #[test]
-    fn finds_swapped_sum_and_both() {
+    fn test_finds_swapped_sum_and_both() {
         // Rules 3 and 4: `x02 XOR y02` now feeds an OR, and `x02 AND y02`
         // feeds no OR.
         let circuit_text = adder_with_swap("s02", "b02");
@@ -444,7 +444,7 @@ b02 OR p02 -> z03";
     }
 
     #[test]
-    fn sorts_swapped_wires() {
+    fn test_sorts_swapped_wires() {
         // With the gates listed in reverse, the gate writing `z01` comes
         // before the one writing `p01`, so the result must be sorted.
         let circuit_text = adder_with_swap("z01", "p01");

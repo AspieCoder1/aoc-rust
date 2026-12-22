@@ -1,12 +1,10 @@
 //! Advent of Code 2026 Day 1
-//! Link: <https://adventofcode.com/2026/day/1>
 //!
+//! Link: <https://adventofcode.com/2026/day/1>
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::cmp::Reverse;
 use std::collections::HashMap;
-use std::num::ParseIntError;
-use std::str::FromStr;
 
 pub fn main(input: &str) -> Result<(u64, u64)> {
     let input = parse_input(input)?;
@@ -14,8 +12,11 @@ pub fn main(input: &str) -> Result<(u64, u64)> {
     Ok((part1(&input), part2(&input)))
 }
 
-fn parse_input(input: &str) -> Result<Vec<u64>, ParseIntError> {
-    input.lines().map(u64::from_str).collect()
+fn parse_input(input: &str) -> Result<Vec<u64>> {
+    input
+        .lines()
+        .map(|line| line.parse().with_context(|| format!("Invalid ID {line:?}")))
+        .collect()
 }
 
 fn counts(input: &[u64]) -> HashMap<u64, u32> {

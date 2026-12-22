@@ -1,16 +1,17 @@
 //! Advent of Code 2025 Day 6
-//! Link: <https://adventofcode.com/2025/day/6>
 //!
-use anyhow::Result;
+//! Link: <https://adventofcode.com/2025/day/6>
 
-pub fn main(data: &str) -> Result<(u64, u64)> {
-    let input = parse_input(data)?;
+use anyhow::{Context, Result, ensure};
+
+pub fn main(input: &str) -> Result<(u64, u64)> {
+    let input = parse_input(input)?;
 
     Ok((part1(&input), part2(&input)))
 }
 
 pub fn parse_input(input: &str) -> Result<Vec<Calculation>> {
-    let max_length = input.lines().map(str::len).max().unwrap();
+    let max_length = input.lines().map(str::len).max().context("Empty input")?;
     let mut data = input
         .lines()
         .map(|line| line.chars().collect::<Vec<_>>())
@@ -24,7 +25,7 @@ pub fn parse_input(input: &str) -> Result<Vec<Calculation>> {
 
     let mut operator_idx = data
         .last()
-        .unwrap()
+        .expect("input has at least one line")
         .iter()
         .enumerate()
         .filter(|&(_, &op)| op == '+' || op == '*')
@@ -39,12 +40,16 @@ pub fn parse_input(input: &str) -> Result<Vec<Calculation>> {
             numbers.push(row[w.0..w.1].to_vec());
         }
 
-        let op = match numbers.last().unwrap()[0] {
+        let op = match numbers.last().expect("every calculation has an operator row")[0] {
             '+' => Operation::Add,
             '*' => Operation::Multiply,
             _ => unreachable!("Invalid operation"),
         };
         numbers.pop();
+        ensure!(
+            numbers.iter().flatten().all(|&c| c.is_ascii_digit() || c == ' '),
+            "Calculation should only contain digits and spaces: {numbers:?}"
+        );
 
         calculations.push(Calculation {
             numbers,
@@ -61,7 +66,7 @@ pub fn part1(input: &[Calculation]) -> u64 {
             .numbers
             .iter()
             .map(String::from_iter)
-            .map(|s| s.trim().to_string().parse().unwrap())
+            .map(|s| s.trim().parse().expect("parse_input checks numbers are digits"))
             .collect();
         acc += match calculation.operation {
             Operation::Add => terms.iter().sum::<u64>(),
@@ -71,15 +76,15 @@ pub fn part1(input: &[Calculation]) -> u64 {
     acc
 }
 
-pub fn part2(_input: &[Calculation]) -> u64 {
+pub fn part2(input: &[Calculation]) -> u64 {
     let mut acc = 0;
-    for calculation in _input {
+    for calculation in input {
         let mut terms: Vec<u64> = Vec::new();
         for c in (0..calculation.numbers[0].len()).rev() {
             let term = String::from_iter(calculation.numbers.iter().map(|row| row[c].to_string()))
                 .trim()
                 .parse::<u64>()
-                .unwrap();
+                .expect("parse_input checks numbers are digits");
             terms.push(term);
         }
 

@@ -1,7 +1,9 @@
-//! Advent of Code 2024 Day 10: Hoof It
+//! Advent of Code 2024 Day 10
+//!
+//! Link: <https://adventofcode.com/2024/day/10>
 //!
 //! This solution uses a Breadth-First Search (BFS) for Part 1 to find unique reachable peaks,
-//! and a Memoized Depth-First Search (DFS) for Part 2 to count all distinct hiking trails.
+//! and a Memoised Depth-First Search (DFS) for Part 2 to count all distinct hiking trails.
 
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
@@ -14,7 +16,7 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
     // 1. Initial parse into Grid<char>
     let char_grid = Grid::<char>::from_str(input_data)?;
 
-    // 2. Optimization: Convert to Grid<u8> immediately to avoid char-to-digit
+    // 2. Optimisation: Convert to Grid<u8> immediately to avoid char-to-digit
     // conversions in the performance-critical path.
     let grid = Grid::from_vals(
         char_grid
@@ -44,7 +46,7 @@ fn part1(grid: &Grid<u8>) -> usize {
                     continue;
                 }
 
-                for next in grid.cardinal_neighbors(curr) {
+                for next in grid.cardinal_neighbours(curr) {
                     // Gradual incline: next step must be exactly current + 1
                     if grid[next] == grid[curr] + 1 && visited.insert(next) {
                         queue.push_back(next);
@@ -67,7 +69,7 @@ fn part2(grid: &Grid<u8>) -> usize {
         .sum()
 }
 
-/// A recursive DFS with memoization to count all unique paths from `curr` to any peak.
+/// A recursive DFS with memoisation to count all unique paths from `curr` to any peak.
 fn count_trails_memo(grid: &Grid<u8>, curr: Point, memo: &mut HashMap<Point, usize>) -> usize {
     // Base case: we reached a peak
     if grid[curr] == 9 {
@@ -82,7 +84,7 @@ fn count_trails_memo(grid: &Grid<u8>, curr: Point, memo: &mut HashMap<Point, usi
     let mut total_paths = 0;
     let target_height = grid[curr] + 1;
 
-    for next in grid.cardinal_neighbors(curr) {
+    for next in grid.cardinal_neighbours(curr) {
         if grid[next] == target_height {
             total_paths += count_trails_memo(grid, next, memo);
         }

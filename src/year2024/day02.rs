@@ -2,20 +2,24 @@
 //!
 //! Link: <https://adventofcode.com/2024/day/2>
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
-pub fn main(input_data: &str) -> Result<(usize, usize)> {
-    let input = parse_input(input_data);
+pub fn main(input: &str) -> Result<(usize, usize)> {
+    let input = parse_input(input)?;
 
     Ok((part1(&input), part2(&input)))
 }
 
-fn parse_input(input_data: &str) -> Vec<Vec<i32>> {
-    input_data
+fn parse_input(input: &str) -> Result<Vec<Vec<i32>>> {
+    input
         .lines()
         .map(|line| {
             line.split_whitespace()
-                .map(|s| s.parse().unwrap())
+                .map(|level| {
+                    level
+                        .parse()
+                        .with_context(|| format!("Invalid level {level:?}"))
+                })
                 .collect()
         })
         .collect()
@@ -107,14 +111,14 @@ mod tests {
 
     #[test]
     fn test_part1() {
-        let input = parse_input(EXAMPLE);
+        let input = parse_input(EXAMPLE).unwrap();
         let part1 = part1(&input);
         assert_eq!(part1, 2);
     }
 
     #[test]
     fn test_part2() {
-        let input = parse_input(EXAMPLE);
+        let input = parse_input(EXAMPLE).unwrap();
         assert_eq!(part2(&input), 4);
     }
 }

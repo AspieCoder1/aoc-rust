@@ -19,10 +19,10 @@ fn bench_grid_ops(c: &mut Criterion) {
         })
     });
 
-    // Test neighbor generation
-    group.bench_function("cardinal_neighbors", |b| {
+    // Test neighbour generation
+    group.bench_function("cardinal_neighbours", |b| {
         b.iter(|| {
-            for p in grid.cardinal_neighbors(black_box(center)) {
+            for p in grid.cardinal_neighbours(black_box(center)) {
                 black_box(p);
             }
         })

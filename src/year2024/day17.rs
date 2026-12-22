@@ -2,7 +2,7 @@
 //!
 //! Link: <https://adventofcode.com/2024/day/17>
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, ensure};
 use std::str::FromStr;
 use itertools::Itertools;
 
@@ -59,6 +59,10 @@ impl FromStr for Computer {
                     .with_context(|| format!("Failed to parse program byte: '{}'", s))
             })
             .collect::<Result<Vec<u8>>>()?;
+        ensure!(
+            program.iter().all(|&value| value < 8),
+            "Program values should be 3-bit numbers (0 to 7): {program_str:?}"
+        );
 
         Ok(Self { a, b, c, program })
     }
@@ -79,7 +83,7 @@ impl Computer {
             let operand = self.program[ip + 1];
             let mut next_ip = ip + 2;
 
-            // Micro-optimization: Resolve combo operand rules inline using fast matching
+            // Micro-optimisation: Resolve combo operand rules inline using fast matching
             let combo = match operand {
                 0..=3 => operand as u64,
                 4 => a,
@@ -97,7 +101,7 @@ impl Computer {
                 5 => output.push((combo % 8) as u8),               // out
                 6 => b = a.checked_shr(combo as u32).unwrap_or(0), // bdv
                 7 => c = a.checked_shr(combo as u32).unwrap_or(0), // cdv
-                _ => unsafe { std::hint::unreachable_unchecked() } // Optimizes lookahead jumps
+                _ => unreachable!("opcodes are checked to be below 8 when parsing"),
             }
             ip = next_ip;
         }
@@ -105,7 +109,7 @@ impl Computer {
     }
 }
 
-/// Part 2 Algorithmic Optimization: Backtracking Depth-First Search.
+/// Part 2 Algorithmic Optimisation: Backtracking Depth-First Search.
 /// Because the system works like a 3-bit shift register, we walk backward through the
 /// instructions array, guessing the 3 bits that generate the expected output byte.
 fn solve_part2(computer: &Computer, current_a: u64, target_idx: usize) -> Option<u64> {
@@ -129,7 +133,7 @@ fn solve_part2(computer: &Computer, current_a: u64, target_idx: usize) -> Option
             && out[0] == expected_byte
             && let Some(final_a) = solve_part2(computer, test_a, target_idx + 1)
         {
-            return Some(final_a); // Bubble up the correct initialization key
+            return Some(final_a); // Bubble up the correct initialisation key
         }
     }
     None
@@ -142,9 +146,9 @@ pub fn main(input_data: &str) -> Result<(String, u64)> {
     let part1_res = computer.run_sim(computer.a, computer.b, computer.c);
     let part1 = part1_res.iter().map(ToString::to_string).join(",");
 
-    // Part 2: Solve via optimized backtracking depth-first search
+    // Part 2: Solve via optimised backtracking depth-first search
     let part2 = solve_part2(&computer, 0, 0)
-        .context("Could not find a valid matching initialization key for Part 2")?;
+        .context("Could not find a valid matching initialisation key for Part 2")?;
 
     Ok((part1, part2))
 }

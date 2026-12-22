@@ -97,7 +97,7 @@ fn check_does_loop(
 fn part2(input: &Grid<char>) -> usize {
     let start_pos = input.find_pos(|&c| c == '^').expect("Guard not found");
 
-    // Optimization: Only test positions that the guard actually visits in Part 1.
+    // Optimisation: Only test positions that the guard actually visits in Part 1.
     // An obstacle elsewhere cannot possibly affect the path.
     let original_path = get_visited_locations(input, start_pos);
     let n_states = input.width * input.height * 4;

@@ -1,12 +1,13 @@
 //! Advent of Code 2025 Day 8
+//!
 //! Link: <https://adventofcode.com/2025/day/8>
 
 use crate::utils::disjointset::DisjointSet;
 use anyhow::{Context, Error, Result};
 use std::str::FromStr;
 
-pub fn main(data: &str) -> Result<(usize, usize)> {
-    let input = parse_input(data)?;
+pub fn main(input: &str) -> Result<(usize, usize)> {
+    let input = parse_input(input)?;
     Ok((part1(&input), part2(&input)))
 }
 

@@ -313,7 +313,7 @@ impl LinearProgrammingProblem {
         let pivot = self.tableau[(pr, pc)];
         assert!(!pivot.is_zero(), "pivot element must be non-zero");
 
-        // Normalize pivot row so the pivot element becomes 1.
+        // Normalise pivot row so the pivot element becomes 1.
         for cell in self.tableau.row_mut(pr) {
             *cell /= pivot;
         }
@@ -350,7 +350,7 @@ impl LinearProgrammingProblem {
             }
             // If this artificial is non-degenerate (rhs != 0), that
             // indicates phase 1 didn't actually drive artificials to
-            // 0 (infeasible or not fully optimized).
+            // 0 (infeasible or not fully optimised).
             if !self.rhs(i).is_zero() {
                 continue;
             }
@@ -393,8 +393,8 @@ impl LinearProgrammingProblem {
     /// elsewhere, since the row used for elimination already has 0 at those
     /// columns. The new row gets its own fresh slack/surplus (and, if
     /// needed, artificial) column, following the same layout
-    /// `LPBuilder::build()` uses. Call [`Self::maximize`] (or
-    /// [`Self::minimize`]) again afterwards to re-optimize from here - most
+    /// `LPBuilder::build()` uses. Call [`Self::maximise`] (or
+    /// [`Self::minimise`]) again afterwards to re-optimise from here - most
     /// of the existing tableau is already optimal, so this is normally just
     /// a handful of pivots rather than a full re-solve.
     fn add_bound(&mut self, k: usize, op: LPOps, rhs: i64) {
@@ -482,16 +482,16 @@ impl LinearProgrammingProblem {
         }
     }
 
-    pub fn minimize(&mut self) -> Option<Rational64> {
+    pub fn minimise(&mut self) -> Option<Rational64> {
         let p2 = self.n_constraints;
         let slack_var_start = self.slack_var_start;
         for v in self.tableau.row_mut(p2)[0..slack_var_start].iter_mut() {
             *v = -*v;
         }
-        self.maximize().map(|n| -n)
+        self.maximise().map(|n| -n)
     }
 
-    pub fn maximize(&mut self) -> Option<Rational64> {
+    pub fn maximise(&mut self) -> Option<Rational64> {
         let p2 = self.n_constraints;
         let p1 = self.n_constraints + 1;
 
@@ -529,18 +529,18 @@ impl LinearProgrammingProblem {
 pub fn branch_and_bound(root: &LPBuilder) -> Option<i64> {
     let mut best: Option<i64> = None;
     let mut stack = vec![root.build()];
-    // Only the root needs the one-time Phase 2 sign flip `minimize()` does;
-    // every other node is a clone of an already-`minimize()`d instance (the
+    // Only the root needs the one-time Phase 2 sign flip `minimise()` does;
+    // every other node is a clone of an already-`minimise()`d instance (the
     // sign flip must happen exactly once per LP, not once per node), so it
-    // re-optimizes via `maximize()` directly and negates the result itself.
+    // re-optimises via `maximise()` directly and negates the result itself.
     let mut is_root = true;
 
     while let Some(mut lp) = stack.pop() {
         let obj = if is_root {
             is_root = false;
-            lp.minimize()
+            lp.minimise()
         } else {
-            lp.maximize().map(|n| -n)
+            lp.maximise().map(|n| -n)
         };
         let Some(obj) = obj else {
             continue; // infeasible/unbounded node
@@ -609,11 +609,11 @@ mod tests {
     #[test]
     fn test_solve() {
         let mut solver = lp_solver();
-        assert_eq!(solver.maximize(), Some(Rational64::from_integer(20)));
+        assert_eq!(solver.maximise(), Some(Rational64::from_integer(20)));
     }
 
     #[test]
-    fn test_add_constraint_normalizes_negative_rhs() {
+    fn test_add_constraint_normalises_negative_rhs() {
         let mut builder = LPBuilder::new();
         builder.add_constraint(vec![1, 2], LPOps::Gte, -5);
 
@@ -640,7 +640,7 @@ mod tests {
     }
 
     #[test]
-    fn test_minimize() {
+    fn test_minimise() {
         // Minimising 2x + 3y subject to x + y >= 4 is cheapest by pushing all
         // weight onto the cheaper variable x: x=4, y=0, cost=8.
         let mut builder = LPBuilder::new();
@@ -648,7 +648,7 @@ mod tests {
         builder.add_constraint(vec![1, 1], LPOps::Gte, 4);
 
         let mut lp = builder.build();
-        assert_eq!(lp.minimize(), Some(Rational64::from_integer(8)));
+        assert_eq!(lp.minimise(), Some(Rational64::from_integer(8)));
     }
 
     #[test]
@@ -660,12 +660,12 @@ mod tests {
         builder.add_constraint(vec![1], LPOps::Eq, 10);
 
         let mut lp = builder.build();
-        assert_eq!(lp.maximize(), None);
+        assert_eq!(lp.maximise(), None);
     }
 
     #[test]
     fn test_unbounded_returns_none() {
-        // maximize x + y s.t. x - y <= 5: y can grow without limit alongside
+        // maximise x + y s.t. x - y <= 5: y can grow without limit alongside
         // x, so the objective is unbounded above. Only Lte constraints are
         // used, so the origin is always feasible and this None can only come
         // from the Unbounded branch, not infeasibility.
@@ -674,12 +674,12 @@ mod tests {
         builder.add_constraint(vec![1, -1], LPOps::Lte, 5);
 
         let mut lp = builder.build();
-        assert_eq!(lp.maximize(), None);
+        assert_eq!(lp.maximise(), None);
     }
 
     #[test]
     fn test_branch_and_bound_requires_branching() {
-        // minimize x + y s.t. 2x + 2y >= 7: the LP relaxation's optimum is
+        // minimise x + y s.t. 2x + 2y >= 7: the LP relaxation's optimum is
         // 3.5 (fractional), so branch_and_bound must actually branch. The
         // integer optimum is 4 (e.g. x=4, y=0).
         let mut builder = LPBuilder::new();
@@ -701,18 +701,18 @@ mod tests {
 
     #[test]
     fn test_add_bound_matches_full_rebuild() {
-        // Warm-start path: solve once, then bound x[0] <= 1 and re-optimize
+        // Warm-start path: solve once, then bound x[0] <= 1 and re-optimise
         // from the existing tableau (what branch_and_bound does per node).
         let mut warm = lp_builder().build();
-        assert!(warm.maximize().is_some());
+        assert!(warm.maximise().is_some());
         warm.add_bound(0, LPOps::Lte, 1);
-        let warm_result = warm.maximize();
+        let warm_result = warm.maximise();
 
         // Cold path: the same extra bound, but baked in from a full rebuild.
         let mut cold_builder = lp_builder();
         cold_builder.add_constraint(vec![1, 0, 0], LPOps::Lte, 1);
         let mut cold = cold_builder.build();
-        let cold_result = cold.maximize();
+        let cold_result = cold.maximise();
 
         assert_eq!(warm_result, cold_result);
     }

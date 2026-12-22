@@ -1,4 +1,4 @@
-//! Advent of Code 2024 - Day 13
+//! Advent of Code 2024 Day 13
 //!
 //! Link: <https://adventofcode.com/2024/day/13>
 
@@ -87,8 +87,8 @@ impl FromStr for ClawMachine {
 
         let nums: Vec<i64> = digit_regex
             .find_iter(s)
-            .map(|m| m.as_str().parse::<i64>().unwrap())
-            .collect();
+            .map(|m| m.as_str().parse())
+            .collect::<Result<_, _>>()?;
 
         if nums.len() < 6 {
             return Err(Error::msg("Invalid input"));

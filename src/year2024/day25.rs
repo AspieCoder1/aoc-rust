@@ -139,7 +139,7 @@ mod tests {
 #####";
 
     #[test]
-    fn rejects_invalid_schematics() {
+    fn test_rejects_invalid_schematics() {
         // Too short.
         assert!(parse_schematic("#####\n.....").is_err());
         // Neither the top nor the bottom row is full.
@@ -156,14 +156,14 @@ mod tests {
     const RAISED_KEY: &str = ".....\n.....\n.....\n.....\n.....\n#....\n#####";
 
     #[test]
-    fn parses_locks_and_keys() {
+    fn test_parses_locks_and_keys() {
         let (locks, keys) = parse_input(EXAMPLE).unwrap();
         assert_eq!(locks.len(), 2);
         assert_eq!(keys.len(), 3);
     }
 
     #[test]
-    fn masks_mark_filled_cells() {
+    fn test_masks_mark_filled_cells() {
         // The first lock's pins are 0,5,3,4,3: 15 cells, plus 5 in its top row.
         let Schematic::Lock(mask) = parse_schematic(EXAMPLE.split("\n\n").next().unwrap()).unwrap()
         else {
@@ -175,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn checks_each_pair() {
+    fn test_checks_each_pair() {
         let (locks, keys) = parse_input(EXAMPLE).unwrap();
         assert!(!fits(locks[0], keys[0]), "overlap in the last column");
         assert!(!fits(locks[0], keys[1]), "overlap in the second column");
@@ -187,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn exactly_full_column_fits() {
+    fn test_exactly_full_column_fits() {
         let mask = |text| match parse_schematic(text).unwrap() {
             Schematic::Lock(mask) | Schematic::Key(mask) => mask,
         };
@@ -197,7 +197,7 @@ mod tests {
     }
 
     #[test]
-    fn part1_example() {
+    fn test_part1_example() {
         let (locks, keys) = parse_input(EXAMPLE).unwrap();
         assert_eq!(count_fits(&locks, &keys), 3);
     }

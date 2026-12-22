@@ -1,6 +1,6 @@
 //! Advent of Code 2026 Day 3
-//! Link: <https://adventofcode.com/2026/day/3>
 //!
+//! Link: <https://adventofcode.com/2026/day/3>
 
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;

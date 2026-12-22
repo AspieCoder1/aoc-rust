@@ -2,7 +2,7 @@
 //!
 //! Link: <https://adventofcode.com/2024/day/1>
 
-use anyhow::{Error, Result};
+use anyhow::{Context, Error, Result};
 use std::collections::HashMap;
 use std::str::FromStr;
 
@@ -52,7 +52,9 @@ impl FromStr for Input {
         let mut right_list = Vec::new();
 
         for line in s.lines() {
-            let (left, right) = line.split_once("   ").unwrap();
+            let (left, right) = line
+                .split_once("   ")
+                .with_context(|| format!("Invalid line {line:?}"))?;
             left_list.push(left.parse::<usize>()?);
             right_list.push(right.parse::<usize>()?);
         }

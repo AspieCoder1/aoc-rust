@@ -1,5 +1,7 @@
 //! Advent of Code 2024 Day 9
 //!
+//! Link: <https://adventofcode.com/2024/day/9>
+//!
 //! Part 1: Two-pointer compaction
 //! Part 2: Size-bucketed free-list defragmentation
 
@@ -40,7 +42,7 @@ pub fn part1(input: &str) -> usize {
     let mut file_id = 0;
 
     for (i, c) in input.chars().enumerate() {
-        let size = c.to_digit(10).unwrap() as usize;
+        let size = c.to_digit(10).expect("parse_input checks every digit") as usize;
         let val = if i % 2 == 0 {
             let id = file_id;
             file_id += 1;

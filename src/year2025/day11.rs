@@ -1,24 +1,26 @@
 //! Advent of Code 2025 Day 11
-//! Link: <https://adventofcode.com/2025/day/11>
 //!
-use anyhow::Result;
+//! Link: <https://adventofcode.com/2025/day/11>
+
+use anyhow::{Context, Result};
 use std::collections::{HashMap, HashSet};
 
 type Graph<'a> = HashMap<&'a str, Vec<&'a str>>;
-pub fn main(data: &str) -> Result<(usize, usize)> {
-    let input = parse_input(data);
+pub fn main(input: &str) -> Result<(usize, usize)> {
+    let input = parse_input(input)?;
     Ok((part1(&input), part2(&input)))
 }
 
-fn parse_input(data: &'_ str) -> Graph<'_> {
-    data.lines()
+fn parse_input(input: &str) -> Result<Graph<'_>> {
+    input
+        .lines()
         .map(|line| {
-            let mut split = line.split(": ");
-            let source_node = split.next().unwrap();
-            let target_nodes = split.next().unwrap().split(' ').collect::<Vec<_>>();
-            (source_node, target_nodes)
+            let (source_node, target_nodes) = line
+                .split_once(": ")
+                .with_context(|| format!("Invalid line {line:?}"))?;
+            Ok((source_node, target_nodes.split(' ').collect()))
         })
-        .collect::<HashMap<_, _>>()
+        .collect()
 }
 
 fn part1(input: &Graph) -> usize {
@@ -97,7 +99,9 @@ fn topological_sort<'a>(graph: &HashMap<&'a str, Vec<&'a str>>) -> Vec<&'a str> 
         topological_order.push(node);
 
         for &target in graph.get(&node).map(Vec::as_slice).unwrap_or(&[]) {
-            let degree = in_degree.get_mut(&target).unwrap();
+            let degree = in_degree
+                .get_mut(&target)
+                .expect("every node has an in-degree");
             *degree -= 1;
             if *degree == 0 {
                 zero_indegree_nodes.push(target);
@@ -144,7 +148,7 @@ hhh: out";
 
     #[test]
     fn test_parse_input() {
-        let input = parse_input(EXAMPLE);
+        let input = parse_input(EXAMPLE).unwrap();
         assert_eq!(
             input,
             HashMap::from([
@@ -164,19 +168,19 @@ hhh: out";
 
     #[test]
     fn test_part1() {
-        let input = parse_input(EXAMPLE);
+        let input = parse_input(EXAMPLE).unwrap();
         assert_eq!(part1(&input), 5);
     }
 
     #[test]
     fn test_part2() {
-        let input = parse_input(EXAMPLE_PART2);
+        let input = parse_input(EXAMPLE_PART2).unwrap();
         assert_eq!(part2(&input), 2);
     }
 
     #[test]
     fn test_topological_order() {
-        let input = parse_input(EXAMPLE);
+        let input = parse_input(EXAMPLE).unwrap();
         topological_sort(&input);
     }
 }

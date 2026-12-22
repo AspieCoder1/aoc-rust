@@ -1,10 +1,10 @@
 //! Advent of Code 2026 Day 6
-//! Link: <https://adventofcode.com/2026/day/6>
 //!
+//! Link: <https://adventofcode.com/2026/day/6>
 
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 type Graph = HashMap<usize, HashSet<usize>>;
@@ -56,10 +56,18 @@ fn part1(graph: &Graph) -> usize {
 fn part2(graph: &Graph, point_mapping: &[Point; 3], target: usize) -> Point {
     let grid = construct_grid(graph);
 
-    let p_target = grid.find_pos(|x| *x == target).unwrap();
-    let p1 = grid.find_pos(|x| *x == 1).unwrap();
-    let p2 = grid.find_pos(|x| *x == 2).unwrap();
-    let p3 = grid.find_pos(|x| *x == 3).unwrap();
+    let p_target = grid
+        .find_pos(|x| *x == target)
+        .expect("grid should contain the target node");
+    let p1 = grid
+        .find_pos(|x| *x == 1)
+        .expect("grid should contain node 1");
+    let p2 = grid
+        .find_pos(|x| *x == 2)
+        .expect("grid should contain node 2");
+    let p3 = grid
+        .find_pos(|x| *x == 3)
+        .expect("grid should contain node 3");
 
     let u = p2 - p1;
     let v = p3 - p1;
@@ -86,7 +94,9 @@ fn construct_graph(input: &str) -> Result<Graph> {
     let mut graph: Graph = HashMap::new();
 
     for line in input.lines() {
-        let (lhs, rhs) = line.split_once('-').unwrap();
+        let (lhs, rhs) = line
+            .split_once('-')
+            .with_context(|| format!("Invalid line {line:?}"))?;
         let u = lhs.parse()?;
         for node in rhs.split(',') {
             let v = node.parse()?;

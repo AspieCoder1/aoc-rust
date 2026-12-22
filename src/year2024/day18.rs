@@ -93,7 +93,7 @@ fn first_blocking_byte(points: &[Point], size: usize) -> Result<Option<Point>> {
 
 /// Merges the region containing `cell` with those of its open neighbours.
 fn merge_open_neighbours(regions: &mut DisjointSet, grid: &Grid<bool>, cell: Point) {
-    for neighbour in grid.cardinal_neighbors(cell) {
+    for neighbour in grid.cardinal_neighbours(cell) {
         if !grid[neighbour] {
             regions.union(grid.to_idx(cell), grid.to_idx(neighbour));
         }

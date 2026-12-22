@@ -1,18 +1,19 @@
 //! Advent of Code 2025 Day 12
-//! Link: <https://adventofcode.com/2025/day/12>
 //!
+//! Link: <https://adventofcode.com/2025/day/12>
+
 use crate::utils::grid::Grid;
-use anyhow::{Error, Result};
+use anyhow::{Context, Error, Result};
 use std::str::FromStr;
 
-pub fn main(input_data: &str) -> Result<(usize, usize)> {
-    let input = parse_input(input_data)?;
+pub fn main(input: &str) -> Result<(usize, usize)> {
+    let input = parse_input(input)?;
 
     Ok((part1(&input), 0))
 }
 
-fn parse_input(data: &str) -> Result<Input> {
-    data.parse()
+fn parse_input(input: &str) -> Result<Input> {
+    input.parse()
 }
 
 fn part1(input: &Input) -> usize {
@@ -63,10 +64,12 @@ impl FromStr for Input {
             .by_ref()
             .take(6)
             .map(|s| {
-                let (_, grid) = s.split_once('\n').unwrap();
-                Grid::<char>::from_str(grid).expect("Unable to parse grid")
+                let (_, grid) = s
+                    .split_once('\n')
+                    .with_context(|| format!("Invalid shape {s:?}"))?;
+                Ok(Grid::<char>::from_str(grid)?)
             })
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>>>()?;
         let shape_areas = shapes
             .iter()
             .by_ref()
@@ -74,26 +77,26 @@ impl FromStr for Input {
             .collect();
         let regions = split
             .last()
-            .unwrap()
+            .context("Missing regions after the shapes")?
             .lines()
             .map(|s| {
                 let (region, required_presents) = s
                     .split_once(": ")
-                    .expect("Unable to split region and required presents");
-                let (width, height) = region.split_once('x').unwrap();
-                let width = width.parse::<usize>().unwrap();
-                let height = height.parse::<usize>().unwrap();
+                    .with_context(|| format!("Invalid region {s:?}"))?;
+                let (width, height) = region
+                    .split_once('x')
+                    .with_context(|| format!("Invalid region size {region:?}"))?;
                 let required_presents = required_presents
                     .split(' ')
-                    .map(|s| s.parse::<usize>().unwrap())
-                    .collect();
-                Region {
-                    width,
-                    height,
+                    .map(str::parse)
+                    .collect::<Result<_, _>>()?;
+                Ok(Region {
+                    width: width.parse()?,
+                    height: height.parse()?,
                     required_presents,
-                }
+                })
             })
-            .collect();
+            .collect::<Result<_>>()?;
 
         Ok(Self {
             shapes,

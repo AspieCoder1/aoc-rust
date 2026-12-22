@@ -1,6 +1,6 @@
 //! Advent of Code 2026 Day 11
-//! Link: <https://adventofcode.com/2026/day/11>
 //!
+//! Link: <https://adventofcode.com/2026/day/11>
 
 use anyhow::{Result, anyhow};
 use std::str::FromStr;

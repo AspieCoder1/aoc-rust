@@ -2,7 +2,7 @@
 //!
 //! Link: <https://adventofcode.com/2024/day/7>
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::str::FromStr;
 pub fn main(input_data: &str) -> Result<(usize, usize)> {
     let input = parse_input(input_data)?;
@@ -83,7 +83,9 @@ impl FromStr for Calibration {
     type Err = anyhow::Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let (value, equation) = s.split_once(": ").unwrap();
+        let (value, equation) = s
+            .split_once(": ")
+            .with_context(|| format!("Invalid calibration {s:?}"))?;
         let equation = equation
             .split(' ')
             .map(str::parse)

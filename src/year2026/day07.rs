@@ -1,6 +1,6 @@
 //! Advent of Code 2026 Day 7
-//! Link: <https://adventofcode.com/2026/day/7>
 //!
+//! Link: <https://adventofcode.com/2026/day/7>
 
 use crate::utils::point::Point;
 use crate::year2026::day07::Instruction::{Between, Location};
@@ -166,11 +166,11 @@ impl FromStr for Instruction {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         // Initialise regexes
-        let re_l = RE_LOCATION.get_or_init(|| Regex::new(r"^is at (\d+),(\d+)$").unwrap());
+        let re_l = RE_LOCATION.get_or_init(|| Regex::new(r"^is at (\d+),(\d+)$").expect("regex should be valid"));
         let re_b =
-            RE_BETWEEN.get_or_init(|| Regex::new(r"^is between ([A-Z]+) and ([A-Z]+)$").unwrap());
+            RE_BETWEEN.get_or_init(|| Regex::new(r"^is between ([A-Z]+) and ([A-Z]+)$").expect("regex should be valid"));
         let re_f =
-            RE_FROM.get_or_init(|| Regex::new(r"^is ([+-]\d+),([+-]\d+) from ([A-Z]+)$").unwrap());
+            RE_FROM.get_or_init(|| Regex::new(r"^is ([+-]\d+),([+-]\d+) from ([A-Z]+)$").expect("regex should be valid"));
 
         if let Some(cap) = re_l.captures(s) {
             let point = Point::new(cap[1].parse()?, cap[2].parse()?);

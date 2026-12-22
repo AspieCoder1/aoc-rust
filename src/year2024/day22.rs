@@ -169,27 +169,27 @@ mod tests {
     }
 
     #[test]
-    fn parses_example() {
+    fn test_parses_example() {
         assert_eq!(parse_input(EXAMPLE).unwrap(), vec![1, 10, 100, 2024]);
     }
 
     #[test]
-    fn rejects_invalid_secret() {
+    fn test_rejects_invalid_secret() {
         assert!(parse_input("12\nabc").is_err());
     }
 
     #[test]
-    fn mixes_with_xor() {
+    fn test_mixes_with_xor() {
         assert_eq!(mix(42, 15), 37);
     }
 
     #[test]
-    fn prunes_to_modulus() {
+    fn test_prunes_to_modulus() {
         assert_eq!(prune(100_000_000), 16_113_920);
     }
 
     #[test]
-    fn generates_next_ten_secrets() {
+    fn test_generates_next_ten_secrets() {
         let expected = [
             15_887_950, 16_495_136, 527_345, 704_524, 1_553_684, 12_683_156, 11_100_544,
             12_249_484, 7_753_432, 5_908_254,
@@ -202,7 +202,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_2000th_secret_for_each_buyer() {
+    fn test_finds_2000th_secret_for_each_buyer() {
         assert_eq!(nth_secret(1, STEPS), 8_685_429);
         assert_eq!(nth_secret(10, STEPS), 4_700_978);
         assert_eq!(nth_secret(100, STEPS), 15_273_692);
@@ -210,13 +210,13 @@ mod tests {
     }
 
     #[test]
-    fn part1_example() {
+    fn test_part1_example() {
         let secrets = parse_input(EXAMPLE).unwrap();
         assert_eq!(solve(&secrets, STEPS).0, 37_327_623);
     }
 
     #[test]
-    fn prices_are_ones_digits() {
+    fn test_prices_are_ones_digits() {
         let prices: Vec<_> = std::iter::successors(Some(123), |&s| Some(next_secret(s)))
             .take(10)
             .map(price)
@@ -225,7 +225,7 @@ mod tests {
     }
 
     #[test]
-    fn adds_each_window_of_first_ten_prices() {
+    fn test_adds_each_window_of_first_ten_prices() {
         // 9 new secrets give the first ten prices from the puzzle.
         let mut market = Market::new();
         market.add_buyer(123, 9);
@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn only_counts_first_sale_per_buyer() {
+    fn test_only_counts_first_sale_per_buyer() {
         // For buyer 1 this window first appears at price 7, then again at 6.
         let mut market = Market::new();
         market.add_buyer(1, STEPS);
@@ -243,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn merging_matches_one_market() {
+    fn test_merging_matches_one_market() {
         let mut both = Market::new();
         both.add_buyer(1, STEPS);
         both.add_buyer(2, STEPS);
@@ -260,7 +260,7 @@ mod tests {
     }
 
     #[test]
-    fn part2_example() {
+    fn test_part2_example() {
         let secrets = parse_input(PART2_EXAMPLE).unwrap();
         assert_eq!(solve(&secrets, STEPS).1, 23);
     }

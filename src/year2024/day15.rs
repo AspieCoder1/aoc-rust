@@ -1,6 +1,7 @@
-//! Advent of Code 2024 - Day 15
+//! Advent of Code 2024 Day 15
 //!
 //! Link: <https://adventofcode.com/2024/day/15>
+
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::{Error, Result};

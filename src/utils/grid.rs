@@ -1,4 +1,4 @@
-//! A 2D grid utility optimized for Advent of Code.
+//! A 2D grid utility optimised for Advent of Code.
 //!
 //! This module provides the [`Grid`] struct, which uses a flat `Vec<T>` for
 //! memory efficiency and cache-friendliness. It uses [`Point`] for all
@@ -89,14 +89,14 @@ impl<T> Grid<T> {
         })
     }
 
-    pub fn cardinal_neighbors(&self, p: Point) -> impl Iterator<Item = Point> + '_ {
+    pub fn cardinal_neighbours(&self, p: Point) -> impl Iterator<Item = Point> + '_ {
         [Point::UP, Point::DOWN, Point::LEFT, Point::RIGHT]
             .into_iter()
             .map(move |dir| p + dir)
             .filter(move |&pos| self.in_bounds(pos))
     }
 
-    pub fn all_neighbors(&self, p: Point) -> impl Iterator<Item = Point> + '_ {
+    pub fn all_neighbours(&self, p: Point) -> impl Iterator<Item = Point> + '_ {
         (-1..=1)
             .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
             .filter(|&(dx, dy)| dx != 0 || dy != 0)
@@ -104,7 +104,7 @@ impl<T> Grid<T> {
             .filter(move |&pos| self.in_bounds(pos))
     }
 
-    /// Breadth-first search from `start` over cardinal neighbors, returning a
+    /// Breadth-first search from `start` over cardinal neighbours, returning a
     /// grid of the shortest distance (in steps) to every reachable cell for
     /// which `passable` returns `true`. All other cells are `None`.
     ///
@@ -118,7 +118,7 @@ impl<T> Grid<T> {
         let mut queue = VecDeque::from([(start, 0)]);
 
         while let Some((pos, d)) = queue.pop_front() {
-            for next in self.cardinal_neighbors(pos) {
+            for next in self.cardinal_neighbours(pos) {
                 if dist[next].is_none() && passable(next, &self[next]) {
                     dist[next] = Some(d + 1);
                     queue.push_back((next, d + 1));
@@ -145,7 +145,7 @@ impl<T: Clone + Eq> Grid<T> {
             if self[pos] != fill && !is_blocked(&self[pos]) {
                 self[pos] = fill.clone();
                 changed += 1;
-                for n in self.cardinal_neighbors(pos) {
+                for n in self.cardinal_neighbours(pos) {
                     stack.push(n);
                 }
             }
@@ -287,7 +287,7 @@ mod tests {
     }
 
     #[test]
-    fn test_initialization_and_metadata() {
+    fn test_initialisation_and_metadata() {
         let g = rect_grid();
         assert_eq!(g.width, 4);
         assert_eq!(g.height, 2);
@@ -325,17 +325,17 @@ mod tests {
     }
 
     #[test]
-    fn test_neighbor_bounds_logic() {
+    fn test_neighbour_bounds_logic() {
         let g = rect_grid();
         // Top-right corner (3,0)
-        let neighbors: Vec<_> = g.cardinal_neighbors(Point::new(3, 0)).collect();
-        assert_eq!(neighbors.len(), 2);
-        assert!(neighbors.contains(&Point::new(2, 0))); // Left
-        assert!(neighbors.contains(&Point::new(3, 1))); // Down
+        let neighbours: Vec<_> = g.cardinal_neighbours(Point::new(3, 0)).collect();
+        assert_eq!(neighbours.len(), 2);
+        assert!(neighbours.contains(&Point::new(2, 0))); // Left
+        assert!(neighbours.contains(&Point::new(3, 1))); // Down
 
         // Edge point (1,0)
-        let neighbors_8: Vec<_> = g.all_neighbors(Point::new(1, 0)).collect();
-        assert_eq!(neighbors_8.len(), 5); // 2 on current row, 3 below
+        let neighbours_8: Vec<_> = g.all_neighbours(Point::new(1, 0)).collect();
+        assert_eq!(neighbours_8.len(), 5); // 2 on current row, 3 below
     }
 
     #[test]

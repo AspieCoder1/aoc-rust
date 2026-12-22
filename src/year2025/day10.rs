@@ -1,6 +1,7 @@
 //! Advent of Code 2025 Day 10
-//! Link: <https://adventofcode.com/2025/day/10>
 //!
+//! Link: <https://adventofcode.com/2025/day/10>
+
 use crate::utils::simplex::{LPBuilder, LPOps, branch_and_bound};
 use anyhow::{Context, Error, Result};
 use regex::Regex;
@@ -8,8 +9,8 @@ use std::collections::{HashSet, VecDeque};
 use std::str::FromStr;
 use std::sync::OnceLock;
 
-pub fn main(data: &str) -> Result<(usize, usize)> {
-    let input = parse_input(data)?;
+pub fn main(input: &str) -> Result<(usize, usize)> {
+    let input = parse_input(input)?;
 
     Ok((part1(&input), part2(&input)))
 }
@@ -70,9 +71,9 @@ impl FromStr for Input {
 
     fn from_str(s: &str) -> Result<Self> {
         // Initialise Regexes
-        let re_p = RE_PATTERN.get_or_init(|| Regex::new(r"\[([#.]+)\]").unwrap());
-        let re_w = RE_WIRING.get_or_init(|| Regex::new(r"\(([\d,?]+)\)").unwrap());
-        let re_j = RE_JOLTAGE.get_or_init(|| Regex::new(r"\{([\d|,]+)\}").unwrap());
+        let re_p = RE_PATTERN.get_or_init(|| Regex::new(r"\[([#.]+)\]").expect("regex should be valid"));
+        let re_w = RE_WIRING.get_or_init(|| Regex::new(r"\(([\d,?]+)\)").expect("regex should be valid"));
+        let re_j = RE_JOLTAGE.get_or_init(|| Regex::new(r"\{([\d|,]+)\}").expect("regex should be valid"));
 
         // Extract raw strings with context-rich errors
         let pattern_raw = &re_p.captures(s).context("Failed to find pattern [#...]")?[1];

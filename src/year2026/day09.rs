@@ -1,6 +1,6 @@
 //! Advent of Code 2026 Day 9
-//! Link: <https://adventofcode.com/2026/day/9>
 //!
+//! Link: <https://adventofcode.com/2026/day/9>
 
 use crate::utils::disjointset::MappingDisjointSet;
 use crate::utils::grid::Grid;
@@ -128,16 +128,16 @@ fn resolve(grid: &Grid<char>) -> Grid<char> {
     while let Some(p) = queue.pop_front() {
         let conns = connections(grid[p]);
         for (i, &dir) in DIRS.iter().enumerate() {
-            let neighbor = p + dir;
-            if !grid.in_bounds(neighbor) || grid[neighbor] != '.' {
+            let neighbour = p + dir;
+            if !grid.in_bounds(neighbour) || grid[neighbour] != '.' {
                 continue;
             }
 
             let back = BACK[i];
-            let entry = known.get_mut(&neighbor).unwrap();
+            let entry = known.get_mut(&neighbour).expect("neighbour was just added");
             if entry[back].is_none() {
                 entry[back] = Some(conns[i]);
-                try_resolve(neighbor, &mut grid, &mut known, &mut queue);
+                try_resolve(neighbour, &mut grid, &mut known, &mut queue);
             }
         }
     }
@@ -226,22 +226,22 @@ fn complete_loop(grid: &Grid<char>) -> Grid<char> {
         while let Some(p) = queue.pop_front() {
             let conns = connections(grid[p]);
             for (i, &dir) in DIRS.iter().enumerate() {
-                let neighbor = p + dir;
-                if !grid.in_bounds(neighbor) {
+                let neighbour = p + dir;
+                if !grid.in_bounds(neighbour) {
                     continue;
                 }
                 if conns[i] {
-                    dsu.union(p, neighbor);
+                    dsu.union(p, neighbour);
                 }
-                if grid[neighbor] != '.' {
+                if grid[neighbour] != '.' {
                     continue;
                 }
 
-                let entry = known.get_mut(&neighbor).unwrap();
+                let entry = known.get_mut(&neighbour).expect("neighbour was just added");
                 if entry[BACK[i]].is_none() {
                     entry[BACK[i]] = Some(conns[i]);
-                    if try_resolve_loop(neighbor, &mut grid, &mut known, &mut dsu, total) {
-                        queue.push_back(neighbor);
+                    if try_resolve_loop(neighbour, &mut grid, &mut known, &mut dsu, total) {
+                        queue.push_back(neighbour);
                     }
                 }
             }
@@ -276,8 +276,8 @@ fn try_resolve_loop(
 
     for (i, &dir) in DIRS.iter().enumerate() {
         if k[i].is_none() {
-            let neighbor = p + dir;
-            if dsu.is_connected(&p, &neighbor) && dsu.size_of(&p) < total {
+            let neighbour = p + dir;
+            if dsu.is_connected(&p, &neighbour) && dsu.size_of(&p) < total {
                 k[i] = Some(false);
             }
         }

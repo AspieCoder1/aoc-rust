@@ -1,26 +1,30 @@
 //! Advent of Code 2026 Day 2
-//! Link: <https://adventofcode.com/2026/day/2>
 //!
+//! Link: <https://adventofcode.com/2026/day/2>
 
-pub fn main(input: &str) -> anyhow::Result<(usize, usize)> {
-    let input = parse_input(input);
+use anyhow::{Result, bail};
+
+pub fn main(input: &str) -> Result<(usize, usize)> {
+    let input = parse_input(input)?;
 
     Ok((part1(&input), part2(&input)))
 }
 
 const RED: usize = 0;
 
-fn parse_input(input: &str) -> Vec<usize> {
+fn parse_input(input: &str) -> Result<Vec<usize>> {
     input
         .chars()
-        .map(|c| match c {
-            'r' => RED,
-            'o' => 1,
-            'y' => 2,
-            'g' => 3,
-            'b' => 4,
-            'v' => 5,
-            _ => unreachable!(),
+        .map(|c| {
+            Ok(match c {
+                'r' => RED,
+                'o' => 1,
+                'y' => 2,
+                'g' => 3,
+                'b' => 4,
+                'v' => 5,
+                _ => bail!("Invalid colour {c:?}"),
+            })
         })
         .collect()
 }
@@ -86,7 +90,7 @@ mod tests {
         ];
 
         for (input, expected) in cases {
-            let parsed = parse_input(input);
+            let parsed = parse_input(input).unwrap();
             assert_eq!(
                 part1(&parsed),
                 *expected,
@@ -105,7 +109,7 @@ mod tests {
         ];
 
         for (input, expected) in cases {
-            let parsed = parse_input(input);
+            let parsed = parse_input(input).unwrap();
             assert_eq!(
                 part2(&parsed),
                 *expected,

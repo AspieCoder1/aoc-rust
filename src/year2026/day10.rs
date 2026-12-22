@@ -1,6 +1,6 @@
 //! Advent of Code 2026 Day 10
-//! Link: <https://adventofcode.com/2026/day/10>
 //!
+//! Link: <https://adventofcode.com/2026/day/10>
 
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
@@ -93,7 +93,7 @@ fn a_star(grid: &Grid<char>) -> usize {
             return current.g_score;
         }
 
-        if g_score.get(&current.positions).unwrap() < &current.g_score {
+        if g_score[&current.positions] < current.g_score {
             continue;
         }
 
@@ -139,7 +139,7 @@ fn dist_to_nearest_shelter(grid: &Grid<char>, shelters: &[Point]) -> Grid<usize>
 
     while let Some(pos) = queue.pop_front() {
         let d = dist[pos];
-        for next in grid.cardinal_neighbors(pos) {
+        for next in grid.cardinal_neighbours(pos) {
             if grid[next] != '#' && dist[next] == usize::MAX {
                 dist[next] = d + 1;
                 queue.push_back(next);

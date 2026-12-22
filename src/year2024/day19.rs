@@ -3,7 +3,7 @@
 //! Link: <https://adventofcode.com/2024/day/19>
 
 use anyhow::{Context, Result};
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 pub fn main(input: &str) -> Result<(usize, usize)> {
     let (towels, designs) = parse_input(input)?;
@@ -38,11 +38,11 @@ fn solve(towels: &[&str], designs: &[&str]) -> (usize, usize) {
 /// longest towel's length, rather than trying every towel.
 fn count_all_ways(towels: &[&str], designs: &[&str]) -> Vec<usize> {
     let longest = towels.iter().map(|towel| towel.len()).max().unwrap_or(0);
-    let towels: HashSet<&str> = towels.iter().copied().collect();
+    let towels: FxHashSet<&str> = towels.iter().copied().collect();
 
     designs
         .iter()
-        .map(|design| count_ways(design, &towels, longest, &mut HashMap::new()))
+        .map(|design| count_ways(design, &towels, longest, &mut FxHashMap::default()))
         .collect()
 }
 
@@ -50,9 +50,9 @@ fn count_all_ways(towels: &[&str], designs: &[&str]) -> Vec<usize> {
 /// each remaining suffix of the design to its number of ways.
 fn count_ways<'a>(
     design: &'a str,
-    towels: &HashSet<&str>,
+    towels: &FxHashSet<&str>,
     longest: usize,
-    cache: &mut HashMap<&'a str, usize>,
+    cache: &mut FxHashMap<&'a str, usize>,
 ) -> usize {
     // Base case: there is one way to build nothing
     if design.is_empty() {

@@ -6,7 +6,8 @@ use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::Result;
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
+use std::collections::{BinaryHeap, VecDeque};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::str::FromStr;
 
 pub fn main(input_data: &str) -> Result<(usize, usize)> {
@@ -25,9 +26,9 @@ fn solve(grid: &Grid<char>) -> (usize, usize) {
 
     let mut heap = BinaryHeap::new();
     // Distance map stores: (Position, Direction) -> Min Cost
-    let mut distances: HashMap<(Point, Point), usize> = HashMap::new();
+    let mut distances: FxHashMap<(Point, Point), usize> = FxHashMap::default();
     // Predecessors stores: (Position, Direction) -> List of optimal previous states
-    let mut predecessors: HashMap<(Point, Point), Vec<(Point, Point)>> = HashMap::new();
+    let mut predecessors: FxHashMap<(Point, Point), Vec<(Point, Point)>> = FxHashMap::default();
 
     // Start state: Position S, facing East
     let start_state = (start, Point::RIGHT);
@@ -80,9 +81,9 @@ fn solve(grid: &Grid<char>) -> (usize, usize) {
     }
 
     // --- Part 2: Backtracking ---
-    let mut best_tiles = HashSet::new();
+    let mut best_tiles = FxHashSet::default();
     let mut queue = VecDeque::new();
-    let mut seen_states = HashSet::new();
+    let mut seen_states = FxHashSet::default();
 
     // Any direction that reaches 'end' with the global best cost is a valid starting point for backtracking
     for &d in &[Point::UP, Point::DOWN, Point::LEFT, Point::RIGHT] {

@@ -16,6 +16,8 @@ pub fn parse_input(input: &str) -> Result<Input> {
     input.parse::<Input>()
 }
 
+/// Product of the three largest circuit sizes after connecting the
+/// `num_pairs` closest pairs of junction boxes.
 pub fn part1(input: &Input) -> usize {
     let n = input.points.len();
     let mut ds = DisjointSet::new(n);

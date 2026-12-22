@@ -3,7 +3,8 @@
 //! Link: <https://adventofcode.com/2026/day/5>
 
 use anyhow::Result;
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
+use rustc_hash::FxHashSet;
 use std::str::FromStr;
 
 #[derive(Debug, PartialEq)]
@@ -105,8 +106,8 @@ fn parse_input(input: &str) -> Result<Vec<Button>> {
 /// level (0, 1, 2 or 3 presses), while `visited` just stops the same
 /// (state, presses) pair being queued twice.
 fn part1(input: &[Button]) -> usize {
-    let mut reachable = HashSet::new();
-    let mut visited = HashSet::new();
+    let mut reachable = FxHashSet::default();
+    let mut visited = FxHashSet::default();
     let mut queue = VecDeque::new();
 
     reachable.insert(0);
@@ -135,7 +136,7 @@ fn part1(input: &[Button]) -> usize {
 /// where a press that would push the display past 4 digits does nothing (so
 /// it's simply never explored, rather than being an error).
 fn part2(input: &[Button]) -> usize {
-    let mut visited = HashSet::new();
+    let mut visited = FxHashSet::default();
     let mut queue = VecDeque::new();
 
     visited.insert(0);

@@ -34,6 +34,7 @@ fn parse_input(input_data: &str) -> Result<Vec<Instruction>> {
         .collect::<Vec<_>>())
 }
 
+/// Sum of every `mul(a,b)` product.
 fn part1(input: &[Instruction]) -> usize {
     input
         .iter()
@@ -45,6 +46,8 @@ fn part1(input: &[Instruction]) -> usize {
         .sum()
 }
 
+/// Sum of the `mul(a,b)` products that are enabled: `do()` turns them on
+/// and `don't()` turns them off, starting on.
 fn part2(input: &[Instruction]) -> usize {
     let mut sum = 0;
 

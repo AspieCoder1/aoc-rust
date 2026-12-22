@@ -21,6 +21,7 @@ fn parse_input(input: &str) -> Result<Vec<usize>> {
         .collect()
 }
 
+/// Number of stones after 25 blinks.
 fn part1(initial_state: &[usize]) -> usize {
     get_num_stones(initial_state, 25)
 }
@@ -64,6 +65,7 @@ fn get_num_stones_rec(
     total_count
 }
 
+/// Number of stones after 75 blinks.
 fn part2(initial_state: &[usize]) -> usize {
     get_num_stones(initial_state, 75)
 }

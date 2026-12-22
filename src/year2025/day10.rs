@@ -5,7 +5,8 @@
 use crate::utils::simplex::{LPBuilder, LPOps, branch_and_bound};
 use anyhow::{Context, Error, Result};
 use regex::Regex;
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
+use rustc_hash::FxHashSet;
 use std::str::FromStr;
 use std::sync::OnceLock;
 
@@ -19,6 +20,8 @@ fn parse_input(input: &str) -> Result<Vec<Input>> {
     input.lines().map(str::parse).collect()
 }
 
+/// Total fewest button presses to set each machine's lights to its pattern,
+/// found by breadth-first search over the light states.
 fn part1(input: &[Input]) -> usize {
     let mut acc = 0;
     // Brute force BFS initial solution
@@ -26,7 +29,7 @@ fn part1(input: &[Input]) -> usize {
         // Mark a state visited as soon as it's queued, not when it's
         // dequeued - otherwise the same state can be pushed once per
         // incoming path before dedup ever kicks in.
-        let mut visited: HashSet<usize> = HashSet::from([0]);
+        let mut visited: FxHashSet<usize> = FxHashSet::from_iter([0]);
         let mut queue: VecDeque<(usize, usize)> = VecDeque::from([(0, 0)]);
 
         while let Some((btn_presses, state)) = queue.pop_front() {
@@ -46,6 +49,8 @@ fn part1(input: &[Input]) -> usize {
 }
 
 // We can recast each problem as ILP and then use the revised simplex algorithm to solve it.
+/// Total fewest button presses to bring each machine's joltage counters to
+/// their targets, solved as an integer linear program.
 fn part2(input: &[Input]) -> usize {
     let acc: i64 = input
         .iter()

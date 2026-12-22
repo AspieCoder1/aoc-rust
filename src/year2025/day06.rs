@@ -59,6 +59,8 @@ pub fn parse_input(input: &str) -> Result<Vec<Calculation>> {
     Ok(calculations)
 }
 
+/// Grand total of the worksheet's problems, reading each number across its
+/// row.
 pub fn part1(input: &[Calculation]) -> u64 {
     let mut acc = 0;
     for calculation in input {
@@ -76,6 +78,8 @@ pub fn part1(input: &[Calculation]) -> u64 {
     acc
 }
 
+/// Grand total of the worksheet's problems, reading each number down its
+/// column, right to left.
 pub fn part2(input: &[Calculation]) -> u64 {
     let mut acc = 0;
     for calculation in input {

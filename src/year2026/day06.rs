@@ -5,9 +5,10 @@
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::{Context, Result};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::VecDeque;
+use rustc_hash::{FxHashMap, FxHashSet};
 
-type Graph = HashMap<usize, HashSet<usize>>;
+type Graph = FxHashMap<usize, FxHashSet<usize>>;
 
 pub fn main(input: &str) -> Result<(usize, Point)> {
     let graph = construct_graph(input)?;
@@ -91,7 +92,7 @@ fn part2(graph: &Graph, point_mapping: &[Point; 3], target: usize) -> Point {
 /// Parses lines of the form `light-other,other,...` into an undirected
 /// adjacency map between light IDs.
 fn construct_graph(input: &str) -> Result<Graph> {
-    let mut graph: Graph = HashMap::new();
+    let mut graph: Graph = FxHashMap::default();
 
     for line in input.lines() {
         let (lhs, rhs) = line
@@ -109,8 +110,8 @@ fn construct_graph(input: &str) -> Result<Graph> {
 }
 
 /// Shortest-path (BFS) distance from `start` to every other node.
-fn bfs_distances(graph: &Graph, start: usize) -> HashMap<usize, usize> {
-    let mut dist = HashMap::new();
+fn bfs_distances(graph: &Graph, start: usize) -> FxHashMap<usize, usize> {
+    let mut dist = FxHashMap::default();
     let mut queue = VecDeque::new();
 
     dist.insert(start, 0);
@@ -193,9 +194,9 @@ mod tests {
         let graph = construct_graph(EXAMPLE).unwrap();
 
         assert_eq!(graph.len(), 9);
-        assert_eq!(graph[&6], HashSet::from([9, 8, 1, 5]));
-        assert_eq!(graph[&4], HashSet::from([1, 9]));
-        assert_eq!(graph[&7], HashSet::from([8, 5]));
+        assert_eq!(graph[&6], FxHashSet::from_iter([9, 8, 1, 5]));
+        assert_eq!(graph[&4], FxHashSet::from_iter([1, 9]));
+        assert_eq!(graph[&7], FxHashSet::from_iter([8, 5]));
     }
 
     #[test]
@@ -248,7 +249,7 @@ mod tests {
 
         // Every grid-adjacent pair above is a graph edge; matching the total
         // edge count confirms every graph edge is also grid-adjacent.
-        let edge_count: usize = graph.values().map(HashSet::len).sum::<usize>() / 2;
+        let edge_count: usize = graph.values().map(FxHashSet::len).sum::<usize>() / 2;
         assert_eq!(adjacent_pairs, edge_count);
 
         // The centre is invariant under rotation/reflection, so this holds

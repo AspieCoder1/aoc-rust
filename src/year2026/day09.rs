@@ -191,6 +191,8 @@ fn try_resolve(tile: usize, grid: &mut Grid<char>, known: &mut Known, queue: &mu
     queue.push_back(tile);
 }
 
+/// Total cost of every trace whose shape can be deduced from its
+/// neighbours alone.
 fn part1(grid: &Grid<char>) -> usize {
     total_cost(&resolve(grid))
 }
@@ -303,6 +305,8 @@ fn try_resolve_loop(
     true
 }
 
+/// Total cost once every trace is deduced, using the rule that all traces
+/// form one single loop.
 fn part2(grid: &Grid<char>) -> usize {
     total_cost(&complete_loop(grid))
 }

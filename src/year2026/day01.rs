@@ -4,7 +4,7 @@
 
 use anyhow::{Context, Result};
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 pub fn main(input: &str) -> Result<(u64, u64)> {
     let input = parse_input(input)?;
@@ -19,8 +19,8 @@ fn parse_input(input: &str) -> Result<Vec<u64>> {
         .collect()
 }
 
-fn counts(input: &[u64]) -> HashMap<u64, u32> {
-    let mut counts = HashMap::new();
+fn counts(input: &[u64]) -> FxHashMap<u64, u32> {
+    let mut counts = FxHashMap::default();
     for &id in input {
         *counts.entry(id).or_insert(0) += 1;
     }

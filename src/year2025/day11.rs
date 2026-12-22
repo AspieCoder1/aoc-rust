@@ -3,9 +3,9 @@
 //! Link: <https://adventofcode.com/2025/day/11>
 
 use anyhow::{Context, Result};
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
-type Graph<'a> = HashMap<&'a str, Vec<&'a str>>;
+type Graph<'a> = FxHashMap<&'a str, Vec<&'a str>>;
 pub fn main(input: &str) -> Result<(usize, usize)> {
     let input = parse_input(input)?;
     Ok((part1(&input), part2(&input)))
@@ -23,24 +23,27 @@ fn parse_input(input: &str) -> Result<Graph<'_>> {
         .collect()
 }
 
+/// Number of paths from `you` to `out`.
 fn part1(input: &Graph) -> usize {
     let topo_order = topological_sort(input);
-    count_num_paths(input, &topo_order, "you", "out", HashSet::new())
+    count_num_paths(input, &topo_order, "you", "out", FxHashSet::default())
 }
 
+/// Number of paths from `svr` to `out` that pass through both `fft` and
+/// `dac`, in either order.
 fn part2(input: &Graph) -> usize {
     // The graph itself doesn't change between these 6 queries, so the
     // topological order is computed once here and shared, rather than
     // recomputed from scratch inside every count_num_paths call.
     let topo_order = topological_sort(input);
 
-    let svr_to_fft = count_num_paths(input, &topo_order, "svr", "fft", HashSet::from(["dac"]));
-    let fft_to_dac = count_num_paths(input, &topo_order, "fft", "dac", HashSet::new());
-    let dac_to_out = count_num_paths(input, &topo_order, "dac", "out", HashSet::from(["fft"]));
+    let svr_to_fft = count_num_paths(input, &topo_order, "svr", "fft", FxHashSet::from_iter(["dac"]));
+    let fft_to_dac = count_num_paths(input, &topo_order, "fft", "dac", FxHashSet::default());
+    let dac_to_out = count_num_paths(input, &topo_order, "dac", "out", FxHashSet::from_iter(["fft"]));
 
-    let svr_to_dac = count_num_paths(input, &topo_order, "svr", "dac", HashSet::from(["fft"]));
-    let dac_to_fft = count_num_paths(input, &topo_order, "dac", "fft", HashSet::new());
-    let fft_to_out = count_num_paths(input, &topo_order, "fft", "out", HashSet::from(["dac"]));
+    let svr_to_dac = count_num_paths(input, &topo_order, "svr", "dac", FxHashSet::from_iter(["fft"]));
+    let dac_to_fft = count_num_paths(input, &topo_order, "dac", "fft", FxHashSet::default());
+    let fft_to_out = count_num_paths(input, &topo_order, "fft", "out", FxHashSet::from_iter(["dac"]));
 
     svr_to_fft * fft_to_dac * dac_to_out + svr_to_dac * dac_to_fft * fft_to_out
 }
@@ -51,12 +54,12 @@ fn count_num_paths(
     topo_order: &[&str],
     start: &str,
     end: &str,
-    avoid: HashSet<&str>,
+    avoid: FxHashSet<&str>,
 ) -> usize {
     let mut paths = topo_order
         .iter()
         .map(|&node| (node, 0_usize))
-        .collect::<HashMap<_, _>>();
+        .collect::<FxHashMap<_, _>>();
     paths.insert(start, 1_usize);
 
     for &u in topo_order {
@@ -78,8 +81,8 @@ fn count_num_paths(
 /// In-degrees are tracked incrementally in a map rather than by rescanning
 /// every remaining edge after each node is removed, which is what made the
 /// original O(V*E) version expensive to call repeatedly.
-fn topological_sort<'a>(graph: &HashMap<&'a str, Vec<&'a str>>) -> Vec<&'a str> {
-    let mut in_degree: HashMap<&'a str, usize> = HashMap::new();
+fn topological_sort<'a>(graph: &FxHashMap<&'a str, Vec<&'a str>>) -> Vec<&'a str> {
+    let mut in_degree: FxHashMap<&'a str, usize> = FxHashMap::default();
     for (&node, targets) in graph {
         in_degree.entry(node).or_insert(0);
         for &target in targets {
@@ -151,7 +154,7 @@ hhh: out";
         let input = parse_input(EXAMPLE).unwrap();
         assert_eq!(
             input,
-            HashMap::from([
+            FxHashMap::from_iter([
                 ("aaa", vec!["you", "hhh"]),
                 ("you", vec!["bbb", "ccc"]),
                 ("bbb", vec!["ddd", "eee"]),

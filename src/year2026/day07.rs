@@ -6,10 +6,9 @@ use crate::utils::point::Point;
 use crate::year2026::day07::Instruction::{Between, Location};
 use anyhow::{Result, anyhow};
 use regex::Regex;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::str::FromStr;
 use std::sync::OnceLock;
-use itertools::Itertools;
 
 pub fn main(input: &str) -> Result<(Point, Point)> {
     let graph = parse_input(input)?;
@@ -17,7 +16,7 @@ pub fn main(input: &str) -> Result<(Point, Point)> {
     Ok((get_resolved(&resolved, "SHOVEL")?, get_resolved(&resolved, "X")?))
 }
 
-fn get_resolved(resolved: &HashMap<String, Point>, name: &str) -> Result<Point> {
+fn get_resolved(resolved: &FxHashMap<String, Point>, name: &str) -> Result<Point> {
     resolved
         .get(name)
         .copied()
@@ -34,7 +33,7 @@ const PIVOT_EPSILON: f64 = 1e-9;
 const RESIDUAL_EPSILON: f64 = 1e-6;
 
 /// Assigns a stable column index to a location name the first time it's seen.
-fn intern(name: &str, index: &mut HashMap<String, usize>) -> usize {
+fn intern(name: &str, index: &mut FxHashMap<String, usize>) -> usize {
     let next = index.len();
     *index.entry(name.to_string()).or_insert(next)
 }
@@ -47,8 +46,8 @@ fn intern(name: &str, index: &mut HashMap<String, usize>) -> usize {
 /// coordinates never interact, but share the same coefficient matrix, so
 /// both are carried as two extra augmented columns and solved in a single
 /// Gauss-Jordan elimination.
-fn resolve_locations(graph: &HashMap<String, Vec<Instruction>>) -> HashMap<String, Point> {
-    let mut index = HashMap::new();
+fn resolve_locations(graph: &FxHashMap<String, Vec<Instruction>>) -> FxHashMap<String, Point> {
+    let mut index = FxHashMap::default();
     for (location, instructions) in graph {
         intern(location, &mut index);
         for instruction in instructions {
@@ -186,18 +185,17 @@ impl FromStr for Instruction {
     }
 }
 
-fn parse_input(input: &str) -> Result<HashMap<String, Vec<Instruction>>> {
-    let grouped = input
-        .lines()
-        .map(|line| {
-            let (location, instruction) = line
-                .split_once(' ')
-                .ok_or_else(|| anyhow!("malformed line: {line}"))?;
-            Ok((location.parse()?, instruction.parse()?))
-        })
-        .collect::<Result<Vec<_>>>()?
-        .into_iter()
-        .into_group_map();
+fn parse_input(input: &str) -> Result<FxHashMap<String, Vec<Instruction>>> {
+    let mut grouped: FxHashMap<String, Vec<Instruction>> = FxHashMap::default();
+    for line in input.lines() {
+        let (location, instruction) = line
+            .split_once(' ')
+            .ok_or_else(|| anyhow!("malformed line: {line}"))?;
+        grouped
+            .entry(location.to_string())
+            .or_default()
+            .push(instruction.parse()?);
+    }
     Ok(grouped)
 }
 

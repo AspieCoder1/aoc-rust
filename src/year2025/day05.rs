@@ -16,6 +16,7 @@ pub fn parse_input(input: &str) -> Result<Input> {
     input.parse()
 }
 
+/// Number of available ingredient IDs that fall in a fresh range.
 pub fn part1(input: &Input) -> u32 {
     let intervals = merge_intervals(&input.intervals);
     let mut acc = 0;
@@ -30,6 +31,8 @@ pub fn part1(input: &Input) -> u32 {
     acc
 }
 
+/// Number of distinct IDs covered by the fresh ranges, after merging
+/// overlapping ones.
 pub fn part2(input: &Input) -> u64 {
     let intervals = merge_intervals(&input.intervals);
     let mut acc = 0;

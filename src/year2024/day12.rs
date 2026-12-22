@@ -5,7 +5,7 @@
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::Result;
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::str::FromStr;
 
 pub fn main(input_data: &str) -> Result<(usize, usize)> {
@@ -15,7 +15,7 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
     let mut part2_total = 0;
 
     // Track which tiles we've already assigned to a region
-    let mut global_visited = HashSet::new();
+    let mut global_visited = FxHashSet::default();
 
     for p in grid.all_positions(|_| true) {
         if global_visited.contains(&p) {
@@ -24,7 +24,7 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
 
         // Identify a new region using flood fill
         let region_char = grid[p];
-        let mut region_points = HashSet::new();
+        let mut region_points = FxHashSet::default();
         let mut stack = vec![p];
         global_visited.insert(p);
 
@@ -50,7 +50,7 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
     Ok((part1_total, part2_total))
 }
 
-fn calculate_perimeter(grid: &Grid<char>, region: &HashSet<Point>) -> usize {
+fn calculate_perimeter(grid: &Grid<char>, region: &FxHashSet<Point>) -> usize {
     let mut perimeter = 0;
     for &p in region {
         let mut neighbours_in_region = 0;
@@ -71,7 +71,7 @@ fn calculate_perimeter(grid: &Grid<char>, region: &HashSet<Point>) -> usize {
 /// cardinal neighbours are outside the region) or an inner corner (both
 /// cardinal neighbours are inside the region, but the diagonal neighbour
 /// isn't).
-fn calculate_corners(grid: &Grid<char>, region: &HashSet<Point>) -> usize {
+fn calculate_corners(grid: &Grid<char>, region: &FxHashSet<Point>) -> usize {
     let mut corners = 0;
     let region_char = grid[*region.iter().next().expect("regions are never empty")];
 

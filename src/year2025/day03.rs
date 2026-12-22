@@ -30,10 +30,12 @@ pub fn parse_input(input: &str) -> Result<Vec<Vec<u32>>> {
         .collect()
 }
 
+/// Total of each bank's largest 2-digit joltage.
 pub fn part1(input: &[Vec<u32>]) -> u64 {
     max_joltage::<2>(input)
 }
 
+/// Total of each bank's largest 12-digit joltage.
 pub fn part2(input: &[Vec<u32>]) -> u64 {
     max_joltage::<12>(input)
 }

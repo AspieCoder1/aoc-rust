@@ -29,6 +29,8 @@ fn parse_input(input: &str) -> Result<Vec<usize>> {
         .collect()
 }
 
+/// Total distance travelled visiting each colour in order, moving forwards
+/// around the colour cycle from red.
 fn part1(input: &[usize]) -> usize {
     input
         .iter()

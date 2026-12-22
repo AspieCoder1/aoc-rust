@@ -16,6 +16,11 @@ fn parse_input(input: &str) -> Result<Input> {
     input.parse()
 }
 
+/// Number of regions that can fit all their required presents.
+///
+/// Regions whose total present area is too large are impossible. The rest
+/// are counted only if every present fits in its own 3x3 block, which holds
+/// for every region in the real input.
 fn part1(input: &Input) -> usize {
     let mut acc = 0;
 

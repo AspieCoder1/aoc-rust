@@ -5,7 +5,7 @@
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::{Error, Result};
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::fmt::{self, Display};
 use std::str::FromStr;
 
@@ -14,6 +14,8 @@ pub fn main(input: &str) -> Result<(i32, i32)> {
     Ok((part1(&input), part2(&input)))
 }
 
+/// Sum of the boxes' GPS coordinates after the robot makes every move,
+/// pushing boxes as it goes.
 fn part1(input: &Input) -> i32 {
     let mut grid = input.grid.clone();
     let mut robot = grid
@@ -50,6 +52,8 @@ fn part1(input: &Input) -> i32 {
     score(&grid, Element::Box)
 }
 
+/// Sum of the GPS coordinates after every move on the double-width
+/// warehouse, where boxes are two cells wide and can push several others.
 fn part2(input: &Input) -> i32 {
     let mut grid = expand_grid(&input.grid);
     let mut robot = grid
@@ -57,7 +61,7 @@ fn part2(input: &Input) -> i32 {
         .expect("No robot found");
 
     for &dir in &input.moves {
-        let mut affected = HashSet::new();
+        let mut affected = FxHashSet::default();
         if can_move(&grid, robot, dir, &mut affected) {
             let mut sorted: Vec<Point> = affected.into_iter().collect();
             let delta = dir.to_point();
@@ -81,7 +85,7 @@ fn part2(input: &Input) -> i32 {
     score(&grid, Element::BoxLeft)
 }
 
-fn can_move(grid: &Grid<Element>, pos: Point, dir: Direction, seen: &mut HashSet<Point>) -> bool {
+fn can_move(grid: &Grid<Element>, pos: Point, dir: Direction, seen: &mut FxHashSet<Point>) -> bool {
     if !seen.insert(pos) {
         return true;
     }

@@ -5,7 +5,7 @@
 use anyhow::{Context, Error, Result};
 use itertools::Itertools;
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::str::FromStr;
 
 pub fn main(input: &str) -> Result<(usize, usize)> {
@@ -17,6 +17,7 @@ fn parse_input(input: &str) -> Result<Input> {
     input.parse()
 }
 
+/// Sum of the middle page of every update already in a valid order.
 fn part1(input: &Input) -> usize {
     let mut acc = 0;
     for update in &input.updates {
@@ -28,6 +29,8 @@ fn part1(input: &Input) -> usize {
     acc
 }
 
+/// Sum of the middle page of every invalid update, once sorted into a valid
+/// order.
 fn part2(input: &Input) -> usize {
     let mut acc = 0;
     for update in &input.updates {
@@ -44,7 +47,7 @@ fn part2(input: &Input) -> usize {
 
 #[derive(Debug, PartialEq)]
 struct Input {
-    ordering: HashMap<usize, HashSet<usize>>,
+    ordering: FxHashMap<usize, FxHashSet<usize>>,
     updates: Vec<Vec<usize>>,
 }
 
@@ -84,7 +87,7 @@ impl FromStr for Input {
         let (orderings, updates) = input
             .split_once("\n\n")
             .context("Missing blank line between orderings and updates")?;
-        let mut ordering: HashMap<usize, HashSet<usize>> = HashMap::new();
+        let mut ordering: FxHashMap<usize, FxHashSet<usize>> = FxHashMap::default();
 
         for comparison in orderings.lines() {
             let (left, right) = comparison
@@ -150,13 +153,13 @@ mod tests {
     #[test]
     fn test_parse_input() {
         let input = parse_input(EXAMPLE).unwrap();
-        let expected_ordering: HashMap<usize, HashSet<usize>> = HashMap::from([
-            (47, HashSet::from([53, 13, 61, 29])),
-            (97, HashSet::from([13, 61, 47, 29, 53, 75])),
-            (75, HashSet::from([29, 53, 47, 61, 13])),
-            (61, HashSet::from([13, 53, 29])),
-            (29, HashSet::from([13])),
-            (53, HashSet::from([29, 13])),
+        let expected_ordering: FxHashMap<usize, FxHashSet<usize>> = FxHashMap::from_iter([
+            (47, FxHashSet::from_iter([53, 13, 61, 29])),
+            (97, FxHashSet::from_iter([13, 61, 47, 29, 53, 75])),
+            (75, FxHashSet::from_iter([29, 53, 47, 61, 13])),
+            (61, FxHashSet::from_iter([13, 53, 29])),
+            (29, FxHashSet::from_iter([13])),
+            (53, FxHashSet::from_iter([29, 13])),
         ]);
         let expected_updates = vec![
             vec![75, 47, 61, 53, 29],

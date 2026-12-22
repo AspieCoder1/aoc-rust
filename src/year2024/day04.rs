@@ -17,6 +17,7 @@ fn parse_input(input_data: &str) -> Result<Grid<char>, GridError> {
     Grid::<char>::from_str(input_data)
 }
 
+/// Number of times `XMAS` appears in any of the 8 directions.
 fn part1(input: &Grid<char>) -> usize {
     let search_term = vec!['X', 'M', 'A', 'S'];
     let start_positions = input.all_positions(|&c| c == 'X');
@@ -46,6 +47,8 @@ fn part1(input: &Grid<char>) -> usize {
     num_occurrences
 }
 
+/// Number of `X`-shaped crosses of two diagonal `MAS`es (either way round)
+/// centred on an `A`.
 fn part2(input: &Grid<char>) -> usize {
     let mut num_occurrences = 0;
 

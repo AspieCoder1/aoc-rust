@@ -18,6 +18,8 @@ fn parse_input(input: &str) -> Result<Vec<Robot>> {
     input.lines().map(Robot::from_str).collect()
 }
 
+/// Safety factor after 100 seconds: the product of the robot counts in the
+/// four quadrants, ignoring robots on the middle row or column.
 fn part1(robots: &[Robot], grid_size: (i32, i32)) -> usize {
     let (w, h) = grid_size;
     let mid_x = w / 2;

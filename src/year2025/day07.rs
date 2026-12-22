@@ -3,7 +3,7 @@
 //! Link: <https://adventofcode.com/2025/day/7>
 
 use anyhow::{Result, ensure};
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 pub fn main(input: &str) -> Result<(u32, u64)> {
     let input = parse_input(input)?;
@@ -31,7 +31,7 @@ pub fn part1(input: &[Vec<char>]) -> u32 {
         .iter()
         .position(|&c| c == 'S')
         .expect("parse_input checks the first row has 'S'");
-    let mut visited: HashSet<(usize, usize)> = HashSet::new();
+    let mut visited: FxHashSet<(usize, usize)> = FxHashSet::default();
     let mut stack: Vec<(usize, usize)> = vec![(0, start)];
     let mut acc = 0;
 

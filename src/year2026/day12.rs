@@ -468,7 +468,7 @@ fn part2(_input: &Input) -> usize {
 mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
-    use std::collections::HashSet;
+    use rustc_hash::FxHashSet;
 
     const EXAMPLE: &str = "\
 Room \"T\":
@@ -701,7 +701,7 @@ Room \"2\":
             .filter(|&p| grid[p] == '.')
             .collect();
 
-        let ends: HashSet<Point> = (0..grid.height as i32)
+        let ends: FxHashSet<Point> = (0..grid.height as i32)
             .map(|y| Point::new(grid.width as i32 - 1, y))
             .filter(|&p| grid[p] == '.')
             .collect();

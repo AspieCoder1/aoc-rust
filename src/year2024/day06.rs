@@ -6,7 +6,7 @@ use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::Result;
 use rayon::prelude::*;
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::str::FromStr;
 
 pub fn main(input_data: &str) -> Result<(usize, usize)> {
@@ -15,14 +15,15 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
     Ok((part1(&input), part2(&input)))
 }
 
+/// Number of distinct positions the guard visits before leaving the map.
 fn part1(input: &Grid<char>) -> usize {
     let start_pos = input.find_pos(|&c| c == '^').expect("Guard not found");
     get_visited_locations(input, start_pos).len()
 }
 
 /// Simulates the guard's path and returns all visited unique positions.
-fn get_visited_locations(input: &Grid<char>, start_pos: Point) -> HashSet<Point> {
-    let mut visited = HashSet::new();
+fn get_visited_locations(input: &Grid<char>, start_pos: Point) -> FxHashSet<Point> {
+    let mut visited = FxHashSet::default();
     let mut curr = start_pos;
     let mut dir = Point::UP; // North
 
@@ -58,7 +59,7 @@ fn direction_index(dir: Point) -> usize {
 ///
 /// `seen` is a flat `(position, direction)` visited-state array reused
 /// across calls (one per candidate obstacle position) instead of hashing
-/// `(Point, Point)` pairs into a fresh `HashSet` each time - the grid is a
+/// `(Point, Point)` pairs into a fresh `FxHashSet` each time - the grid is a
 /// small fixed domain, so direct indexing is both cheaper to allocate once
 /// and cheaper to clear than hashing, mirroring the approach in day14.
 fn check_does_loop(
@@ -94,6 +95,9 @@ fn check_does_loop(
     }
 }
 
+/// Number of positions where a single new obstruction would trap the guard
+/// in a loop. Only positions on the original path are tried, since an
+/// obstruction anywhere else is never reached.
 fn part2(input: &Grid<char>) -> usize {
     let start_pos = input.find_pos(|&c| c == '^').expect("Guard not found");
 

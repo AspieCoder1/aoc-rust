@@ -26,10 +26,14 @@ pub fn parse_input(input: &str) -> Result<Vec<Vec<char>>> {
     Ok(input)
 }
 
+/// Number of paper rolls (`@`) with fewer than 4 rolls among their 8
+/// neighbours.
 pub fn part1(input: &[Vec<char>]) -> u32 {
     get_accessible_cells(input).len() as u32
 }
 
+/// Total number of rolls removed by repeatedly removing every accessible
+/// roll until none are left.
 pub fn part2(input: &[Vec<char>]) -> u32 {
     let mut acc = 0;
     let mut input = input.to_vec();

@@ -3,7 +3,7 @@
 //! Link: <https://adventofcode.com/2024/day/1>
 
 use anyhow::{Context, Error, Result};
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::str::FromStr;
 
 pub fn main(input: &str) -> Result<(usize, usize)> {
@@ -15,6 +15,8 @@ fn parse_input(input: &str) -> Result<Input> {
     input.parse()
 }
 
+/// Total distance between the lists: pair the smallest left ID with the
+/// smallest right ID, and so on, and sum the differences.
 fn part1(input: &Input) -> usize {
     let mut left = input.left_list.clone();
     let mut right = input.right_list.clone();
@@ -24,8 +26,10 @@ fn part1(input: &Input) -> usize {
     left.iter().zip(&right).map(|(&l, &r)| l.abs_diff(r)).sum()
 }
 
+/// Similarity score: each left ID multiplied by how often it appears in the
+/// right list, summed.
 fn part2(input: &Input) -> usize {
-    let mut counts = HashMap::new();
+    let mut counts = FxHashMap::default();
 
     for right_id in &input.right_list {
         *counts.entry(right_id).or_default() += 1;

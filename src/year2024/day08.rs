@@ -6,7 +6,7 @@ use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::Result;
 use itertools::Itertools;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::str::FromStr;
 
 pub fn main(input_data: &str) -> Result<(usize, usize)> {
@@ -15,9 +15,11 @@ pub fn main(input_data: &str) -> Result<(usize, usize)> {
     Ok((part1(&grid), part2(&grid)))
 }
 
+/// Number of distinct in-bounds antinodes: for each pair of same-frequency
+/// antennas, the points one gap beyond each of them.
 fn part1(grid: &Grid<char>) -> usize {
     let antenna_map = get_antenna_positions(grid);
-    let mut antinodes: HashSet<Point> = HashSet::new();
+    let mut antinodes: FxHashSet<Point> = FxHashSet::default();
 
     for positions in antenna_map.values() {
         for (&a, &b) in positions.iter().tuple_combinations() {
@@ -40,9 +42,11 @@ fn part1(grid: &Grid<char>) -> usize {
     antinodes.len()
 }
 
+/// Number of distinct in-bounds antinodes when they repeat at every multiple
+/// of the gap along each pair's line, including the antennas themselves.
 fn part2(grid: &Grid<char>) -> usize {
     let antenna_map = get_antenna_positions(grid);
-    let mut antinodes: HashSet<Point> = HashSet::new();
+    let mut antinodes: FxHashSet<Point> = FxHashSet::default();
 
     for positions in antenna_map.values() {
         for (&a, &b) in positions.iter().tuple_combinations() {
@@ -67,8 +71,8 @@ fn part2(grid: &Grid<char>) -> usize {
 }
 
 /// Groups antenna positions by their frequency (character).
-fn get_antenna_positions(grid: &Grid<char>) -> HashMap<char, Vec<Point>> {
-    let mut map: HashMap<char, Vec<Point>> = HashMap::new();
+fn get_antenna_positions(grid: &Grid<char>) -> FxHashMap<char, Vec<Point>> {
+    let mut map: FxHashMap<char, Vec<Point>> = FxHashMap::default();
 
     // Use our grid utility to find all antennas (non-dots)
     for pos in grid.all_positions(|&c| c != '.') {

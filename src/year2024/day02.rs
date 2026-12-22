@@ -25,6 +25,7 @@ fn parse_input(input: &str) -> Result<Vec<Vec<i32>>> {
         .collect()
 }
 
+/// Number of safe reports.
 fn part1(input: &[Vec<i32>]) -> usize {
     let mut safe_reports = 0;
     for report in input {
@@ -33,6 +34,7 @@ fn part1(input: &[Vec<i32>]) -> usize {
     safe_reports
 }
 
+/// Number of reports that are safe, or become safe when one level is removed.
 fn part2(input: &[Vec<i32>]) -> usize {
     let mut safe_reports = 0;
     for report in input {

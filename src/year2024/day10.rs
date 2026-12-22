@@ -9,7 +9,8 @@ use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::Result;
 use rayon::prelude::*;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::VecDeque;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::str::FromStr;
 
 pub fn main(input_data: &str) -> Result<(usize, usize)> {
@@ -37,7 +38,7 @@ fn part1(grid: &Grid<u8>) -> usize {
         .par_bridge()
         .map(|start| {
             let mut queue = VecDeque::from([start]);
-            let mut visited = HashSet::from([start]);
+            let mut visited = FxHashSet::from_iter([start]);
             let mut reachable_peaks = 0;
 
             while let Some(curr) = queue.pop_front() {
@@ -63,14 +64,14 @@ fn part2(grid: &Grid<u8>) -> usize {
     grid.all_positions(|&h| h == 0)
         .par_bridge()
         .map(|start| {
-            let mut memo = HashMap::new();
+            let mut memo = FxHashMap::default();
             count_trails_memo(grid, start, &mut memo)
         })
         .sum()
 }
 
 /// A recursive DFS with memoisation to count all unique paths from `curr` to any peak.
-fn count_trails_memo(grid: &Grid<u8>, curr: Point, memo: &mut HashMap<Point, usize>) -> usize {
+fn count_trails_memo(grid: &Grid<u8>, curr: Point, memo: &mut FxHashMap<Point, usize>) -> usize {
     // Base case: we reached a peak
     if grid[curr] == 9 {
         return 1;

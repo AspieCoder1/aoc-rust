@@ -35,10 +35,13 @@ fn find_min_instructions(barcode: &str) -> usize {
         .expect("a full-length period always matches")
 }
 
+/// Sum of each barcode's fewest instructions: the shortest repeating
+/// pattern that could have produced it.
 fn part1(input: &str) -> usize {
     input.lines().map(find_min_instructions).sum()
 }
 
+/// Fewest instructions for the whole input read as one continuous barcode.
 fn part2(input: &str) -> usize {
     // Part 2 treats every line as one continuous barcode rather than separate ones.
     let barcode = input.replace('\n', "");

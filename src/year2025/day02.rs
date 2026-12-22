@@ -3,7 +3,7 @@
 //! Link: <https://adventofcode.com/2025/day/2>
 
 use anyhow::{anyhow, Context, Result};
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::str::FromStr;
 
 pub fn main(input: &str) -> Result<(u64, u64)> {
@@ -50,6 +50,8 @@ impl FromStr for IdRange {
     }
 }
 
+/// Sum of the invalid IDs in every range: numbers made of some digit
+/// sequence repeated exactly twice, such as `6464`.
 pub fn part1(inp: &[IdRange]) -> u64 {
     let mut total: u64 = 0;
 
@@ -93,9 +95,11 @@ pub fn part1(inp: &[IdRange]) -> u64 {
     total
 }
 
+/// Sum of the invalid IDs in every range when the digit sequence may repeat
+/// two or more times, such as `121212`. Each ID is counted once.
 pub fn part2(inp: &[IdRange]) -> u64 {
     let mut part2_total: u64 = 0;
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
 
     for range in inp {
         let max_digits = range.end.ilog10() + 1;

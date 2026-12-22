@@ -41,10 +41,13 @@ pub fn solve(input: &[Command]) -> Input {
     (part1, part2)
 }
 
+/// Number of times the dial ends a rotation pointing at 0.
 pub fn part1(input: &[Command]) -> i64 {
     solve(input).0
 }
 
+/// Number of times the dial points at 0 at any point, including while
+/// passing it mid-rotation.
 pub fn part2(input: &[Command]) -> i64 {
     solve(input).1
 }

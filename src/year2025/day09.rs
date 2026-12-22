@@ -9,7 +9,7 @@ use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::Result;
 use itertools::Itertools;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 pub fn main(input: &str) -> Result<(usize, usize)> {
     let input = parse_input(input)?;
@@ -47,7 +47,7 @@ pub fn part1(input: &[Tile]) -> usize {
 
 struct Compressed {
     coords: Vec<i32>,
-    map: HashMap<i32, usize>,
+    map: FxHashMap<i32, usize>,
 }
 
 impl Compressed {
@@ -69,6 +69,8 @@ impl Compressed {
     }
 }
 
+/// Largest rectangle with red tiles at two opposite corners that lies
+/// entirely inside the polygon the red tiles outline.
 pub fn part2(input: &[Tile]) -> usize {
     if input.len() < 3 {
         return 0;

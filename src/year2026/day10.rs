@@ -5,9 +5,9 @@
 use crate::utils::grid::Grid;
 use crate::utils::point::Point;
 use anyhow::{Context, Result, ensure};
+use rayon::prelude::*;
 use rustc_hash::FxHashMap;
-use std::cmp::Ordering;
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::VecDeque;
 use std::str::FromStr;
 
 type Input = Vec<Grid<char>>;
@@ -25,14 +25,16 @@ fn parse_input(input: &str) -> Result<Input> {
         .map(|(i, s)| {
             let grid =
                 Grid::from_str(s).with_context(|| format!("Failed to parse grid {i}"))?;
-            let robots = grid.g.iter().filter(|&&c| c == '@').count();
-            ensure!(
-                robots <= MAX_ROBOTS,
-                "Grid {i} has {robots} robots, more than the {MAX_ROBOTS} supported"
-            );
             ensure!(
                 grid.g.len() <= usize::from(u16::MAX),
                 "Grid {i} is too large for u16 cell indices"
+            );
+            let robots = grid.g.iter().filter(|&&c| c == '@').count();
+            let bits = robots * bits_per_cell(&grid) as usize;
+            ensure!(
+                bits <= State::BITS as usize,
+                "Grid {i}'s {robots} robots need {bits} bits, more than a {}-bit state",
+                State::BITS
             );
             Ok(grid)
         })
@@ -54,52 +56,60 @@ fn part1(input: &Input) -> usize {
         .product()
 }
 
-/// Most robots a single grid may contain, so a search state fits in a
-/// fixed-size array instead of a heap allocation.
-const MAX_ROBOTS: usize = 16;
+/// A search state: every robot's cell index (`y * width + x`), packed
+/// side by side into one integer with `bits_per_cell` bits each, so states
+/// hash and compare as a single number.
+type State = u128;
 
-/// Each robot's cell index (`y * width + x`). Only the first `robot_count`
-/// entries are used; the rest stay zero.
-type Robots = [u16; MAX_ROBOTS];
-
-/// An open-set entry for the A* search, ordered by its scores alone: lowest
-/// `f` first, then highest `g`, since among equally promising states the
-/// deepest is closest to the goal. Leaving the robots out of the ordering
-/// avoids comparing whole arrays on every tie.
-struct Entry {
-    f_score: usize,
-    g_score: usize,
-    robots: Robots,
+/// Bits needed to store any cell index of `grid`.
+fn bits_per_cell(grid: &Grid<char>) -> u32 {
+    (usize::BITS - (grid.g.len() - 1).leading_zeros()).max(1)
 }
 
-impl Ord for Entry {
-    fn cmp(&self, other: &Self) -> Ordering {
-        // BinaryHeap is a max-heap, so the lower f_score must compare greater.
-        other
-            .f_score
-            .cmp(&self.f_score)
-            .then_with(|| self.g_score.cmp(&other.g_score))
+/// The A* open set as buckets indexed by `f` score.
+///
+/// Moves cost 1 and the heuristic is consistent, so `f` never decreases
+/// along a path and only a small range of values ever occurs: popping from
+/// the lowest non-empty bucket is O(1) instead of a heap's O(log n). Each
+/// bucket is a stack, so among equally promising states the most recently
+/// pushed, and so usually the deepest, is expanded first.
+struct BucketQueue {
+    buckets: Vec<Vec<(usize, State)>>,
+    lowest: usize,
+}
+
+impl BucketQueue {
+    fn new() -> Self {
+        Self {
+            buckets: Vec::new(),
+            lowest: 0,
+        }
+    }
+
+    fn push(&mut self, f_score: usize, g_score: usize, state: State) {
+        if f_score >= self.buckets.len() {
+            self.buckets.resize_with(f_score + 1, Vec::new);
+        }
+        self.buckets[f_score].push((g_score, state));
+        self.lowest = self.lowest.min(f_score);
+    }
+
+    /// The `(g_score, state)` with the lowest `f` score.
+    fn pop(&mut self) -> Option<(usize, State)> {
+        while let Some(bucket) = self.buckets.get_mut(self.lowest) {
+            if let Some(entry) = bucket.pop() {
+                return Some(entry);
+            }
+            self.lowest += 1;
+        }
+        None
     }
 }
-
-impl PartialOrd for Entry {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl PartialEq for Entry {
-    fn eq(&self, other: &Self) -> bool {
-        self.cmp(other) == Ordering::Equal
-    }
-}
-
-impl Eq for Entry {}
 
 /// Product of each grid's fewest broadcast instructions needed to move
-/// every robot onto a shelter.
+/// every robot onto a shelter, with the grids searched in parallel.
 fn part2(input: &Input) -> usize {
-    input.iter().map(a_star).product()
+    input.par_iter().map(a_star).product()
 }
 
 /// Shortest number of broadcast instructions needed to move every robot
@@ -109,72 +119,59 @@ fn part2(input: &Input) -> usize {
 /// Each robot is walled into its own compartment with its own shelter, so
 /// robots never meet and no collision check is needed.
 fn a_star(grid: &Grid<char>) -> usize {
-    let cell = |p: Point| (p.y as usize * grid.width + p.x as usize) as u16;
-    let to_robots = |cells: &mut dyn Iterator<Item = u16>| {
-        let mut robots = [0; MAX_ROBOTS];
-        for (slot, c) in robots.iter_mut().zip(cells) {
-            *slot = c;
-        }
-        robots
+    let cell = |p: Point| p.y as usize * grid.width + p.x as usize;
+    let bits = bits_per_cell(grid);
+    let mask: State = (1 << bits) - 1;
+    let robot = |state: State, i: usize| ((state >> (i as u32 * bits)) & mask) as usize;
+    let pack = |cells: &mut dyn Iterator<Item = usize>| {
+        cells
+            .enumerate()
+            .fold(0, |state, (i, c)| state | (c as State) << (i as u32 * bits))
     };
 
     let shelters: Vec<Point> = grid.all_positions(|&c| c == 'S').collect();
-    let dist: Vec<u16> = dist_to_nearest_shelter(grid, &shelters)
-        .g
-        .iter()
-        .map(|&d| u16::try_from(d).unwrap_or(u16::MAX))
-        .collect();
+    let dist = dist_to_nearest_shelter(grid, &shelters);
     let moves = move_table(grid);
 
     let robot_count = grid.all_positions(|&c| c == '@').count();
-    let start = to_robots(&mut grid.all_positions(|&c| c == '@').map(cell));
-    let goal = to_robots(&mut shelters.iter().map(|&p| cell(p)));
+    let start = pack(&mut grid.all_positions(|&c| c == '@').map(cell));
+    let goal = pack(&mut shelters.iter().map(|&p| cell(p)));
 
     // Admissible heuristic: the slowest robot's distance to its nearest
     // shelter, since the group isn't done until every robot has arrived.
-    let heuristic = |robots: &Robots| {
-        robots[..robot_count]
-            .iter()
-            .map(|&c| usize::from(dist[usize::from(c)]))
-            .max()
-            .unwrap_or(0)
+    // `None` if a robot can't reach any shelter, so the state is a dead end.
+    let heuristic = |state: State| {
+        (0..robot_count)
+            .map(|i| Some(dist.g[robot(state, i)]).filter(|&d| d != usize::MAX))
+            .try_fold(0, |worst, d| Some(worst.max(d?)))
     };
 
-    let mut g_score: FxHashMap<Robots, usize> = FxHashMap::default();
+    let mut g_score: FxHashMap<State, usize> = FxHashMap::default();
     g_score.insert(start, 0);
-    let mut open_set = BinaryHeap::from([Entry {
-        f_score: heuristic(&start),
-        g_score: 0,
-        robots: start,
-    }]);
+    let mut open_set = BucketQueue::new();
+    if let Some(h) = heuristic(start) {
+        open_set.push(h, 0, start);
+    }
 
-    while let Some(Entry {
-        g_score: g, robots, ..
-    }) = open_set.pop()
-    {
-        if robots == goal {
+    while let Some((g, state)) = open_set.pop() {
+        if state == goal {
             return g;
         }
-        if g_score[&robots] < g {
+        if g_score[&state] < g {
             continue;
         }
 
         // Up, down, left and right, in move_table's order.
         for dir in [0, 1, 2, 3] {
-            let mut next = robots;
-            for c in &mut next[..robot_count] {
-                *c = moves[usize::from(*c)][dir];
-            }
+            let next = pack(&mut (0..robot_count).map(|i| usize::from(moves[robot(state, i)][dir])));
 
             let next_g = g + 1;
             let best = g_score.entry(next).or_insert(usize::MAX);
-            if next_g < *best {
+            if next_g < *best
+                && let Some(h) = heuristic(next)
+            {
                 *best = next_g;
-                open_set.push(Entry {
-                    f_score: next_g + heuristic(&next),
-                    g_score: next_g,
-                    robots: next,
-                });
+                open_set.push(next_g + h, next_g, next);
             }
         }
     }
@@ -274,6 +271,14 @@ mod tests {
         let err = parse_input(malformed).unwrap_err();
 
         assert_eq!(err.to_string(), "Failed to parse grid 1");
+    }
+
+    #[test]
+    fn test_parse_input_rejects_states_too_large_to_pack() {
+        // 40 robots in 40 cells need 6 bits each: 240 bits, more than 128.
+        let err = parse_input(&"@".repeat(40)).unwrap_err();
+
+        assert!(err.to_string().contains("need 240 bits"), "{err}");
     }
 
     #[test]

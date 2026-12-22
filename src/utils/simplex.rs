@@ -3,7 +3,7 @@
 //! Implements the [simplex method](<https://en.wikipedia.org/wiki/Simplex_algorithm>) to solve a linear programming problem.
 
 use num::rational::Rational64;
-use num::{Signed, Zero};
+use num::{One, Signed, Zero};
 use std::ops::{Index, IndexMut};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -313,9 +313,15 @@ impl LinearProgrammingProblem {
         let pivot = self.tableau[(pr, pc)];
         assert!(!pivot.is_zero(), "pivot element must be non-zero");
 
-        // Normalise pivot row so the pivot element becomes 1.
-        for cell in self.tableau.row_mut(pr) {
-            *cell /= pivot;
+        // Normalise pivot row so the pivot element becomes 1. Zeros stay zero,
+        // and with 0/1 coefficients the pivot is often already 1, so skip the
+        // `Ratio` division (and its GCD) wherever it can't change anything.
+        if !pivot.is_one() {
+            for cell in self.tableau.row_mut(pr) {
+                if !cell.is_zero() {
+                    *cell /= pivot;
+                }
+            }
         }
 
         // Eliminate the entering column from every other row. Splitting the
@@ -327,13 +333,23 @@ impl LinearProgrammingProblem {
         let (before, rest) = self.tableau.data.split_at_mut(pr * n_cols);
         let (pivot_row, after) = rest.split_at_mut(n_cols);
 
+        // The tableau is mostly zeros, and a zero in the pivot row leaves that
+        // column unchanged in every other row, so only the pivot row's
+        // nonzero columns are updated.
+        let nonzero: Vec<(usize, Rational64)> = pivot_row
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| !p.is_zero())
+            .map(|(j, &p)| (j, p))
+            .collect();
+
         for row in before.chunks_mut(n_cols).chain(after.chunks_mut(n_cols)) {
             let factor = row[pc];
             if factor.is_zero() {
                 continue;
             }
-            for (cell, &p) in row.iter_mut().zip(pivot_row.iter()) {
-                *cell -= factor * p;
+            for &(j, p) in &nonzero {
+                row[j] -= factor * p;
             }
         }
 

@@ -4,9 +4,8 @@
 
 use crate::utils::simplex::{LPBuilder, LPOps, branch_and_bound};
 use anyhow::{Context, Error, Result};
+use rayon::prelude::*;
 use regex::Regex;
-use std::collections::VecDeque;
-use rustc_hash::FxHashSet;
 use std::str::FromStr;
 use std::sync::OnceLock;
 
@@ -20,40 +19,39 @@ fn parse_input(input: &str) -> Result<Vec<Input>> {
     input.lines().map(str::parse).collect()
 }
 
-/// Total fewest button presses to set each machine's lights to its pattern,
-/// found by breadth-first search over the light states.
+/// Total fewest button presses to set each machine's lights to its pattern.
 fn part1(input: &[Input]) -> usize {
-    let mut acc = 0;
-    // Brute force BFS initial solution
-    for input in input {
-        // Mark a state visited as soon as it's queued, not when it's
-        // dequeued - otherwise the same state can be pushed once per
-        // incoming path before dedup ever kicks in.
-        let mut visited: FxHashSet<usize> = FxHashSet::from_iter([0]);
-        let mut queue: VecDeque<(usize, usize)> = VecDeque::from([(0, 0)]);
-
-        while let Some((btn_presses, state)) = queue.pop_front() {
-            if state == input.pattern {
-                acc += btn_presses;
-                break;
-            }
-            for wiring in &input.wiring {
-                let new_state = state ^ wiring;
-                if visited.insert(new_state) {
-                    queue.push_back((btn_presses + 1, new_state));
-                }
-            }
-        }
-    }
-    acc
+    input.iter().filter_map(fewest_light_presses).sum()
 }
 
-// We can recast each problem as ILP and then use the revised simplex algorithm to solve it.
+/// Fewest button presses that turn the machine's lights (all off to start)
+/// into its pattern, or `None` if no combination of presses can.
+///
+/// Each press toggles lights, so pressing a button twice cancels out and
+/// order doesn't matter: the answer is the smallest set of buttons whose
+/// toggles XOR to the pattern. With at most a dozen or so buttons there are
+/// only a few thousand sets, so every one is checked. Each set's XOR is
+/// built from the same set without its lowest button, so it's one XOR per
+/// set.
+fn fewest_light_presses(machine: &Input) -> Option<usize> {
+    let sets = 1_usize << machine.wiring.len();
+    let mut lights = vec![0; sets];
+    for set in 1..sets {
+        let lowest = set.trailing_zeros() as usize;
+        lights[set] = lights[set & (set - 1)] ^ machine.wiring[lowest];
+    }
+
+    (0..sets)
+        .filter(|&set| lights[set] == machine.pattern)
+        .map(|set| set.count_ones() as usize)
+        .min()
+}
+
 /// Total fewest button presses to bring each machine's joltage counters to
-/// their targets, solved as an integer linear program.
+/// their targets, solving each machine's integer linear program in parallel.
 fn part2(input: &[Input]) -> usize {
     let acc: i64 = input
-        .iter()
+        .par_iter()
         .filter_map(|input| branch_and_bound(&input.lpbuilder))
         .sum();
     acc as usize

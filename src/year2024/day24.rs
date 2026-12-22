@@ -7,11 +7,13 @@ use itertools::Itertools;
 use rustc_hash::FxHashMap;
 use std::str::FromStr;
 
-pub fn main(input: &str) -> Result<(u64, usize)> {
+pub fn main(input: &str) -> Result<(u64, String)> {
     let circuit = parse_input(input)?;
 
-    // TODO: part 2 once it's unlocked.
-    Ok((read_number(&simulate(&circuit), 'z'), 0))
+    Ok((
+        read_number(&simulate(&circuit), 'z'),
+        swapped_wires(&circuit).join(","),
+    ))
 }
 
 /// The logic a gate applies to its two inputs.
@@ -152,6 +154,82 @@ fn read_number(wires: &FxHashMap<&str, bool>, prefix: char) -> u64 {
         .sum()
 }
 
+/// Maps each wire to the operations of the gates it's an input to.
+fn ops_fed<'a>(gates: &[Gate<'a>]) -> FxHashMap<&'a str, Vec<Op>> {
+    let mut ops: FxHashMap<&str, Vec<Op>> = FxHashMap::default();
+    for &Gate { op, a, b, .. } in gates {
+        ops.entry(a).or_default().push(op);
+        ops.entry(b).or_default().push(op);
+    }
+    ops
+}
+
+/// Returns whether `wire` is one of the adder's inputs: an `x` or `y` wire.
+fn is_input(wire: &str) -> bool {
+    wire.starts_with(['x', 'y'])
+}
+
+/// Returns whether `gate`'s output breaks the pattern of a ripple-carry
+/// adder, where `last_z` is the highest output bit. For each bit `i` after
+/// bit 0, the adder has:
+///
+/// - `xi XOR yi -> sum`, `xi AND yi -> both`
+/// - `sum XOR carry_in -> zi`, `sum AND carry_in -> pass`
+/// - `both OR pass -> carry_out`
+///
+/// Bit 0 is only `x00 XOR y00 -> z00` and `x00 AND y00 -> carry`, and
+/// `last_z` is the final carry. So a gate's output is misplaced if:
+///
+/// 1. it's a `z` wire but the gate isn't XOR, unless it's `last_z`, which
+///    must come from an OR;
+/// 2. the gate is an XOR without `x`/`y` inputs, but the output isn't a `z`;
+/// 3. the gate is `xi XOR yi` (not bit 0), but the output feeds no XOR;
+/// 4. the gate is an AND (not bit 0), but the output feeds no OR.
+fn is_misplaced(gate: &Gate, ops_fed: &FxHashMap<&str, Vec<Op>>, last_z: &str) -> bool {
+    let writes_z = gate.out.starts_with('z');
+    let from_inputs = is_input(gate.a) && is_input(gate.b);
+    let is_bit_0 = from_inputs && gate.a.ends_with("00");
+    let feeds = |op| ops_fed.get(gate.out).is_some_and(|ops| ops.contains(&op));
+    let is_last_z = gate.out == last_z;
+
+    match gate.op {
+        // Rule 1: the final carry must come from an OR.
+        _ if is_last_z => gate.op != Op::Or,
+        // Rule 3: an `xi XOR yi` sum must feed the XOR that makes `zi`.
+        Op::Xor if from_inputs => !is_bit_0 && !feeds(Op::Xor),
+        // Rule 2: any other XOR makes a `z` bit.
+        Op::Xor => !writes_z,
+        // Rules 1 and 4: an AND must never write a `z` bit, and must feed an OR.
+        Op::And => writes_z || (!is_bit_0 && !feeds(Op::Or)),
+        // Rule 1: an OR may only write the final carry, checked above.
+        Op::Or => writes_z,
+    }
+}
+
+/// Returns the outputs of the gates that break the adder's pattern, sorted.
+///
+/// This relies on the circuit being a ripple-carry adder with exactly four
+/// pairs of outputs swapped, as the puzzle promises. It finds which wires are
+/// wrong, not which pairs they form, which is all the answer needs.
+fn swapped_wires<'a>(circuit: &Circuit<'a>) -> Vec<&'a str> {
+    let last_z = circuit
+        .gates
+        .iter()
+        .map(|gate| gate.out)
+        .filter(|out| out.starts_with('z'))
+        .max()
+        .expect("circuit should have z outputs");
+    let ops = ops_fed(&circuit.gates);
+    let mut misplaced: Vec<_> = circuit
+        .gates
+        .iter()
+        .filter(|gate| is_misplaced(gate, &ops, last_z))
+        .map(|gate| gate.out)
+        .collect();
+    misplaced.sort_unstable();
+    misplaced
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -286,5 +364,94 @@ tnw OR pbm -> gnj";
         let wires = parse_input(SMALL_EXAMPLE).unwrap().initial;
         assert_eq!(read_number(&wires, 'x'), 0b111);
         assert_eq!(read_number(&wires, 'y'), 0b010);
+    }
+
+    /// A correct 3-bit ripple-carry adder, set up to add 3 and 6. Its wires
+    /// are named after their roles: `s` sum, `b` both, `p` pass, `c` carry.
+    const ADDER: &str = "\
+x00: 1
+x01: 1
+x02: 0
+y00: 0
+y01: 1
+y02: 1
+
+x00 XOR y00 -> z00
+x00 AND y00 -> c00
+x01 XOR y01 -> s01
+x01 AND y01 -> b01
+s01 XOR c00 -> z01
+s01 AND c00 -> p01
+b01 OR p01 -> c01
+x02 XOR y02 -> s02
+x02 AND y02 -> b02
+s02 XOR c01 -> z02
+s02 AND c01 -> p02
+b02 OR p02 -> z03";
+
+    /// Swaps two output wires in `ADDER`.
+    fn adder_with_swap(a: &str, b: &str) -> String {
+        ADDER
+            .replace(&format!("-> {a}"), "-> TEMP")
+            .replace(&format!("-> {b}"), &format!("-> {a}"))
+            .replace("-> TEMP", &format!("-> {b}"))
+    }
+
+    #[test]
+    fn adder_example_adds() {
+        let wires = simulate(&parse_input(ADDER).unwrap());
+        assert_eq!(read_number(&wires, 'x'), 3);
+        assert_eq!(read_number(&wires, 'y'), 6);
+        assert_eq!(read_number(&wires, 'z'), 9);
+    }
+
+    #[test]
+    fn lists_ops_each_wire_feeds() {
+        let circuit = parse_input(ADDER).unwrap();
+        let ops = ops_fed(&circuit.gates);
+        let mut s01 = ops["s01"].clone();
+        s01.sort_unstable_by_key(|&op| op as u8);
+        assert_eq!(s01, [Op::And, Op::Xor]);
+        assert_eq!(ops["b01"], [Op::Or]);
+        // `z` wires aren't inputs to anything.
+        assert!(!ops.contains_key("z01"));
+    }
+
+    #[test]
+    fn correct_adder_has_no_swaps() {
+        let circuit = parse_input(ADDER).unwrap();
+        assert!(swapped_wires(&circuit).is_empty());
+    }
+
+    #[test]
+    fn finds_swapped_sum_and_pass() {
+        // Rules 1 and 2: an AND writes `z01`, and an XOR writes `p01`. With
+        // these inputs it still adds 3 + 6 correctly, which is why checking
+        // the pattern beats trying a sum.
+        let circuit_text = adder_with_swap("z01", "p01");
+        let circuit = parse_input(&circuit_text).unwrap();
+        assert_eq!(read_number(&simulate(&circuit), 'z'), 9);
+        assert_eq!(swapped_wires(&circuit), ["p01", "z01"]);
+    }
+
+    #[test]
+    fn finds_swapped_sum_and_both() {
+        // Rules 3 and 4: `x02 XOR y02` now feeds an OR, and `x02 AND y02`
+        // feeds no OR.
+        let circuit_text = adder_with_swap("s02", "b02");
+        let circuit = parse_input(&circuit_text).unwrap();
+        assert_eq!(swapped_wires(&circuit), ["b02", "s02"]);
+    }
+
+    #[test]
+    fn sorts_swapped_wires() {
+        // With the gates listed in reverse, the gate writing `z01` comes
+        // before the one writing `p01`, so the result must be sorted.
+        let circuit_text = adder_with_swap("z01", "p01");
+        let (wires, gates) = circuit_text.split_once("\n\n").unwrap();
+        let reversed_gates: Vec<_> = gates.lines().rev().collect();
+        let reversed = format!("{wires}\n\n{}", reversed_gates.join("\n"));
+        let circuit = parse_input(&reversed).unwrap();
+        assert_eq!(swapped_wires(&circuit), ["p01", "z01"]);
     }
 }
